@@ -1,32 +1,32 @@
 # Qvirq
 
-Браузер для Windows на Rust. Страницы показывает движок Microsoft Edge WebView2.
+A Windows browser written in Rust. Pages are rendered by the Microsoft Edge WebView2 engine. The interface is in Russian.
 
-## Возможности
+## Features
 
-- перенос паролей, закладок, истории и вкладок из Opera GX;
-- блокировка рекламы и трекеров;
-- VPN через Cloudflare WARP (WARP устанавливается отдельно);
-- темы, обои (в том числе видео), начальная страница с ярлыками, поиском и часто посещаемыми сайтами;
-- тема «жидкое стекло» с настройками матовости, оттенка, преломления и насыщенности;
-- снимок страницы: видимая часть, область или целиком (Ctrl+Shift+S);
-- обновление из настроек: установщик скачивается из выпусков этого репозитория и сверяется по SHA-256;
-- расширения из Chrome Web Store (работают не все);
-- закрепление и отключение звука вкладок, засыпание неактивных, поиск по вкладкам;
-- разделение экрана: две вкладки рядом (правой кнопкой по вкладке);
-- видео поверх всех окон;
-- игровой режим: пока открыта программа на весь экран, фоновые вкладки засыпают, а браузер уступает процессор;
-- звуки печати и вкладок с настройкой громкости;
-- журнал ошибок без адресов страниц;
-- подтверждение Windows перед показом паролей, резервная копия под паролем.
+- import of passwords, bookmarks, history and tabs;
+- ad and tracker blocking;
+- VPN through Cloudflare WARP (WARP is installed separately);
+- themes, wallpapers (including video), and a start page with shortcuts, search and most visited sites;
+- "liquid glass" theme with adjustable frost, tint, refraction and saturation;
+- page screenshots: visible part, selected area or the whole page (Ctrl+Shift+S);
+- updates from settings: the installer is downloaded from this repository's releases and verified with SHA-256;
+- extensions from the Chrome Web Store (not all of them work);
+- tab pinning and muting, sleeping of inactive tabs, tab search;
+- split view: two tabs side by side (right-click a tab);
+- picture-in-picture video on top of all windows;
+- game mode: while a full-screen program is open, background tabs sleep and the browser gives up CPU priority;
+- typing and tab sounds with volume control;
+- error log without page addresses;
+- Windows confirmation before passwords are shown, password-protected backup.
 
-## Установка
+## Installation
 
-Скачайте `Qvirq-Setup.exe` из [последнего выпуска](../../releases/latest) и запустите. Файл не подписан, поэтому Windows может показать предупреждение SmartScreen.
+Download `Qvirq-Setup.exe` from the [latest release](../../releases/latest) and run it. The file is not signed, so Windows may show a SmartScreen warning.
 
-## Сборка из исходников
+## Building from source
 
-Нужны Rust (MSVC) и инструменты сборки Visual Studio.
+You need Rust (MSVC) and the Visual Studio build tools.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\make-setup.ps1
