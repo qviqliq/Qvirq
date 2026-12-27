@@ -41,9 +41,12 @@ pub struct Settings {
     pub style: String,
     pub key_sounds: bool,
     pub key_volume: u32,
+    /// Звуки открытия и закрытия вкладки.
+    pub tab_sounds: bool,
+    pub tab_volume: u32,
+    /// Уступать процессор игре на весь экран.
+    pub game_mode: bool,
     pub wallpaper_dir: String,
-    /// "владелец/репозиторий" на GitHub, где выходят новые версии. Пусто — официальный.
-    pub update_repo: String,
     pub check_updates: bool,
     /// Часто посещаемые сайты на начальной странице.
     pub show_top: bool,
@@ -116,8 +119,10 @@ impl Default for Settings {
             style: "gx".into(),
             key_sounds: true,
             key_volume: 40,
+            tab_sounds: true,
+            tab_volume: 40,
+            game_mode: true,
             wallpaper_dir: String::new(),
-            update_repo: String::new(),
             check_updates: true,
             show_top: true,
             glass: false,

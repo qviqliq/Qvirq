@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Где выходят выпуски, если в настройках не указано другое.
+/// Где выходят выпуски.
 pub const OFFICIAL: &str = "qviqliq/Qvirq";
 const INSTALLER: &str = "Qvirq-Setup.exe";
 const LIMIT: u64 = 100 * 1024 * 1024;
@@ -16,19 +16,6 @@ pub struct Release {
     pub page: String,
     /// Установщик в выпуске: ссылка и контрольная сумма, которую сообщает GitHub.
     pub installer: Option<(String, String)>,
-}
-
-/// "владелец/репозиторий" из того, что вставил пользователь.
-pub fn repo(input: &str) -> Option<String> {
-    let path = input.trim().trim_end_matches('/').trim_end_matches(".git");
-    if path.is_empty() {
-        return Some(OFFICIAL.into());
-    }
-    let path = path.strip_prefix("https://github.com/").unwrap_or(path);
-    let mut parts = path.split('/');
-    let (owner, name) = (parts.next()?, parts.next()?);
-    let good = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && s != "." && s != "..";
-    (parts.next().is_none() && good(owner) && good(name)).then(|| format!("{owner}/{name}"))
 }
 
 fn numbers(version: &str) -> Vec<u64> {
@@ -109,13 +96,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn versions_and_repo_names() {
+    fn versions() {
         assert!(newer("v0.10.0", "0.9.1"));
         assert!(!newer("0.2.0", "0.2.0"));
-        assert_eq!(repo("").as_deref(), Some(OFFICIAL));
-        assert_eq!(repo("https://github.com/a/b.git").as_deref(), Some("a/b"));
-        assert_eq!(repo("a/b/c"), None);
-        assert_eq!(repo("../b"), None);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "qvirq"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 
 [dependencies]
@@ -13,6 +13,7 @@ windows = { version = "0.62", features = [
   "Win32_Security_Credentials",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_Media_Audio",
   "Win32_UI_Shell",
   "Win32_System_DataExchange",
   "Win32_System_Memory",
@@ -22,6 +23,7 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
   "Win32_Security",
   "Win32_System_Threading",
+  "Win32_System_SystemInformation",
   "Win32_UI_Controls",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",

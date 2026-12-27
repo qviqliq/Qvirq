@@ -85,15 +85,6 @@ impl App {
         }
     }
 
-    pub fn close_extension(&mut self) {
-        if let Some((id, view, _)) = self.ext_popup.take() {
-            let _ = view.set_visible(false);
-            let _ = view.focus_parent();
-            self.ext_closed = (id, Instant::now());
-            self.dirty = true;
-        }
-    }
-
     /// Щелчок по значку: открыть окошко под ним или закрыть открытое.
     pub fn extension_popup(&mut self, id: String, right: f64) {
         let open = self.ext_popup.as_ref().map(|p| p.0.clone());
@@ -174,16 +165,5 @@ impl App {
             size.1 = height.clamp(120.0, 600.0);
             self.place_extension();
         }
-    }
-
-    pub fn place_extension(&self) {
-        let Some((_, view, (width, height, right))) = &self.ext_popup else { return };
-        let scale = self.window.scale_factor();
-        let size = self.window.inner_size().to_logical::<f64>(scale);
-        let top = TABS + TOOLBAR - 2.0;
-        let height = height.min(size.height - top - 8.0);
-        let x = (right - width).clamp(8.0, (size.width - width - 8.0).max(8.0));
-        let _ = view.set_bounds(bounds(x, top, *width, height));
-        downloads::raise(view, (width * scale) as i32, (height * scale) as i32, (8.0 * scale) as i32);
     }
 }

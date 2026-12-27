@@ -1,6 +1,7 @@
 //! Настройки, которые применяются к самому движку.
 
-use webview2_com::{ClearBrowsingDataCompletedHandler, Microsoft::Web::WebView2::Win32::*};
+use serde_json::Value;
+use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, ClearBrowsingDataCompletedHandler, Microsoft::Web::WebView2::Win32::*};
 use windows_core::{HSTRING, Interface, Result};
 use wry::{WebView, WebViewExtWindows};
 
@@ -72,14 +73,6 @@ pub fn print(view: &WebView) {
     }
 }
 
-pub fn version(view: &WebView) -> String {
-    let mut p = windows_core::PWSTR::null();
-    match unsafe { view.environment().BrowserVersionString(&mut p) } {
-        Ok(()) => webview2_com::take_pwstr(p),
-        Err(_) => String::new(),
-    }
-}
-
 /// Скруглённые или прямые углы самого окна (Windows 11).
 pub fn corners(hwnd: isize, round: bool) {
     use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmSetWindowAttribute};
@@ -139,8 +132,12 @@ pub fn mute(view: &WebView, on: bool) {
 pub fn glass(ui: &WebView, window: isize, on: bool, dark: bool) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
-        DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
-        DwmSetWindowAttribute,
+        DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetWindowLongW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongW, SetWindowPos,
+        WS_SYSMENU,
     };
     use windows::Win32::UI::Controls::MARGINS;
 
@@ -153,9 +150,73 @@ pub fn glass(ui: &WebView, window: isize, on: bool, dark: bool) {
         let _ = DwmExtendFrameIntoClientArea(window, &margins);
         let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
         let _ = DwmSetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, (&raw const kind).cast(), 4);
+        // Иначе в расширенной рамке проступают системные заголовок и кнопки окна под нашими.
+        let caption: u32 = if on { DWMWA_COLOR_NONE } else { DWMWA_COLOR_DEFAULT };
+        let _ = DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, (&raw const caption).cast(), 4);
+        let style = GetWindowLongW(window, GWL_STYLE) as u32;
+        let wanted = if on { style & !WS_SYSMENU.0 } else { style | WS_SYSMENU.0 };
+        if wanted != style {
+            SetWindowLongW(window, GWL_STYLE, wanted as i32);
+            let _ = SetWindowPos(window, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
         if let Ok(controller) = ui.controller().cast::<ICoreWebView2Controller2>() {
             let alpha = if on { 0 } else { 255 };
             let _ = controller.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: alpha, R: 0, G: 0, B: 0 });
         }
     }
+}
+
+/// Стирает то, что Windows оставляет под прозрачным интерфейсом: после разворачивания там лежала бы
+/// картинка окна прежнего размера. Чёрный из GDI в расширенной рамке означает «прозрачно».
+pub fn clear_surface(window: isize) {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, DCX_CACHE, FillRect, GetDCEx, GetStockObject, HBRUSH, ReleaseDC};
+    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+
+    let window = HWND(window as *mut _);
+    unsafe {
+        let mut area = RECT::default();
+        if GetClientRect(window, &mut area).is_err() {
+            return;
+        }
+        // Без DCX_CLIPCHILDREN: мусор лежит как раз под дочерним окном интерфейса.
+        let dc = GetDCEx(Some(window), None, DCX_CACHE);
+        FillRect(dc, &area, HBRUSH(GetStockObject(BLACK_BRUSH).0));
+        ReleaseDC(Some(window), dc);
+    }
+}
+
+/// Вызов протокола инструментов разработчика.
+pub fn devtools(core: &ICoreWebView2, method: &str, params: &str, done: impl FnOnce(Option<Value>) + 'static) {
+    let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+        done(result.ok().and_then(|_| serde_json::from_str(&json).ok()));
+        Ok(())
+    }));
+    unsafe {
+        let _ = core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler);
+    }
+}
+
+/// Выносит самое большое видео страницы в окошко поверх всех окон или возвращает его назад.
+pub fn picture_in_picture(view: &WebView, done: impl FnOnce(bool) + 'static) {
+    let script = r#"(async () => {
+        if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return true; }
+        const found = [];
+        const look = (doc) => {
+            found.push(...doc.querySelectorAll('video'));
+            for (const f of doc.querySelectorAll('iframe')) { try { if (f.contentDocument) look(f.contentDocument); } catch {} }
+        };
+        look(document);
+        const size = (v) => v.clientWidth * v.clientHeight;
+        const video = found.filter((v) => v.readyState > 0 && v.videoWidth).sort((a, b) => size(b) - size(a))[0];
+        if (!video) return false;
+        video.disablePictureInPicture = false;
+        await video.requestPictureInPicture();
+        return true;
+    })()"#;
+    // Без userGesture страница не вправе открыть такое окошко.
+    let params = serde_json::json!({ "expression": script, "userGesture": true, "awaitPromise": true, "returnByValue": true });
+    devtools(&view.webview(), "Runtime.evaluate", &params.to_string(), move |answer| {
+        done(answer.is_some_and(|v| v["result"]["value"] == true));
+    });
 }

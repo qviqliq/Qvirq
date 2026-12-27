@@ -141,9 +141,11 @@
     tabsKey = key;
     $('tabs').replaceChildren(...state.tabs.map((t, index) => {
       const title = t.title || (t.url ? host(t.url) : 'Новая вкладка');
-      let icon_ = t.url ? mark({ url: t.url, icon: t.favicon }) : h('img.favicon', { src: 'logo.svg', alt: '' });
+      const SECTION_ICONS = { downloads: 'download', history: 'history', bookmarks: 'star', settings: 'gear' };
+      let icon_ = t.section ? h('span.favicon', {}, icon(SECTION_ICONS[t.section] || 'gear'))
+        : t.url ? mark({ url: t.url, icon: t.favicon }) : h('img.favicon', { src: 'logo.svg', alt: '' });
       if (t.loading) icon_ = h('span.favicon.loading');
-      const cls = ['li.tab', t.id === state.active && 'active', t.pinned && 'pinned', t.asleep && 'asleep'].filter(Boolean).join('.');
+      const cls = ['li.tab', t.id === state.active && 'active', t.pinned && 'pinned', t.asleep && 'asleep', t.split && 'split'].filter(Boolean).join('.');
       return h(cls, {
         oncontextmenu: (e) => { e.preventDefault(); send('tabMenu', { id: t.id }); },
         draggable: true,
@@ -152,7 +154,7 @@
         ondrop: (e) => { e.preventDefault(); if (dragged && dragged !== t.id) send('move', { id: dragged, to: index }); },
         onauxclick: (e) => { if (e.button === 1) send('close', { id: t.id }); },
       },
-      h('button.pick', { title: title + (t.url ? '\n' + t.url : ''), onclick: () => send('select', { id: t.id }) }, icon_, h('span', {}, title)),
+      h('button.pick', { title: title + (t.url && !t.section ? '\n' + t.url : ''), onclick: () => send('select', { id: t.id }) }, icon_, h('span', {}, title)),
       t.audio || t.muted ? h('button.sound', {
         title: t.muted ? 'Включить звук' : 'Выключить звук', ariaLabel: t.muted ? 'Включить звук вкладки' : 'Выключить звук вкладки',
         onclick: () => send('mute', { id: t.id }),
@@ -213,6 +215,7 @@
     $('forward').disabled = !state.forward;
     $('reload').disabled = !state.url;
     $('shot').hidden = !state.url || state.view !== 'page';
+    $('pip').hidden = state.view !== 'page' || !state.tabs.find((t) => t.id === state.active)?.media;
     $('reload').firstElementChild.firstElementChild.setAttribute('href', state.loading ? '#i-stop' : '#i-reload');
     $('star').hidden = !state.url;
     $('star').classList.toggle('on', state.bookmarked);
@@ -234,8 +237,13 @@
     document.querySelector('[data-window=maximize] use').setAttribute('href', state.maximized ? '#i-restore' : '#i-max');
   }
 
+  // Настройка применяется после того, как бегунок доехал: перерисовка заменяет переключатель новым.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   const toggle = (checked, label, hint, onchange) => h('label.check', {},
-    h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }),
+    h('input', { type: 'checkbox', role: 'switch', checked, onchange: (e) => {
+      const on = e.target.checked;
+      setTimeout(() => onchange(on), still.matches ? 0 : 260);
+    } }),
     h('span', {}, label, hint && h('small', {}, hint)));
 
   function protection() {
@@ -262,7 +270,7 @@
       h('hr'),
       item('Закладки', '', view('bookmarks')),
       item('История', 'Ctrl+H', view('history')),
-      item('Загрузки', 'Ctrl+J', () => send('downloads')),
+      item('Загрузки', 'Ctrl+J', view('downloads')),
       h('hr'),
       h('div.zoom', {}, h('span', {}, 'Масштаб'),
         h('button.plain', { ariaLabel: 'Уменьшить', onclick: () => send('zoom', { delta: -10 }) }, '−'),
@@ -311,6 +319,15 @@
     ];
   }
 
+  /** Сворачиваемый раздел панели; открыт он или нет, запоминается. */
+  function fold(key, title, ...body) {
+    const name = 'fold.' + key;
+    return h('details.fold', {
+      open: localStorage.getItem(name) !== '0',
+      ontoggle: (e) => localStorage.setItem(name, e.currentTarget.open ? '1' : '0'),
+    }, h('summary', {}, title), ...body);
+  }
+
   function customize() {
     const s = state.settings;
     const swatch = (id, name, hue, k) => {
@@ -321,7 +338,6 @@
     };
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => e.target.files[0] && chooseWallpaper(e.target.files[0]) });
     return [
-      h('button.primary', { style: 'width:100%', onclick: () => { send('panel', { name: 'customize' }); send('view', { name: 'settings' }); } }, 'Все настройки'),
       h('h2', {}, 'Жидкое стекло'),
       glassSettings(s),
       h('h2', {}, 'Цветовая тема'),
@@ -337,7 +353,7 @@
         h(s.mode === v ? 'button.on' : 'button', { onclick: () => set('mode', v) }, label))),
       h('h2', {}, 'Стиль окна'),
       h('div.styles', {}, STYLES.map(([v, label]) => h(s.style === v ? 'button.on' : 'button', { onclick: () => set('style', v) }, label))),
-      h('h2', {}, 'Обои начальной страницы'),
+      fold('walls', h('h2', {}, 'Обои начальной страницы'),
       h('div.walls', {}, WALLS.map(([id, label]) => {
         const preview = h('span.wp-' + id);
         if (id === 'custom' && s.wallpaper_version) preview.style.backgroundImage = wallUrl();
@@ -348,10 +364,10 @@
       h('div.line', {},
         h('button.plain', { onclick: () => send('pickWallpaper') }, 'Картинка или видео'),
         h('button.plain', { onclick: () => send('pickWallpaperFolder') }, s.wallpaper_dir ? 'Другая папка' : 'Из папки')),
-      s.wallpaper_dir ? h('p', {}, s.wallpaper_dir) : null,
+      s.wallpaper_dir ? fold('folder', h('span', { title: s.wallpaper_dir }, `${s.wallpaper_dir} (${state.pictures.length})`),
       h('div.walls', {}, state.pictures.map((name, index) => h('button.wall', { title: name, ariaLabel: name, onclick: () => send('folderWallpaper', { index }) },
         /\.(mp4|webm)$/i.test(name) ? h('b', {}, '▶ ' + name)
-          : h('img', { src: `picture?${index}&${encodeURIComponent(s.wallpaper_dir)}`, alt: '', loading: 'lazy' })))),
+          : h('img', { src: `picture?${index}&${encodeURIComponent(s.wallpaper_dir)}`, alt: '', loading: 'lazy' }))))) : null),
       h('h2', {}, 'Что показывать'),
       toggle(s.show_shortcuts, 'Ярлыки на начальной странице', null, (v) => set('show_shortcuts', v)),
       toggle(s.bookmarks_bar, 'Панель закладок', 'Ctrl+Shift+B', (v) => set('bookmarks_bar', v)),
@@ -359,6 +375,7 @@
       toggle(s.sidebar, 'Боковая панель', null, (v) => set('sidebar', v)),
       toggle(s.side_bookmarks, 'Кнопка закладок на боковой панели', null, (v) => set('side_bookmarks', v)),
       toggle(s.bar_all, 'Кнопка «Все закладки» на панели закладок', null, (v) => set('bar_all', v)),
+      h('button.primary', { style: 'width:100%', onclick: () => { send('panel', { name: 'customize' }); send('view', { name: 'settings' }); } }, 'Все настройки'),
     ];
   }
 
@@ -629,7 +646,66 @@
     dialog.showModal();
   }
 
+  const dl = { page: null, list: null, note: null, rows: new Map() };
+  const bytes = (n) => {
+    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+    let i = 0;
+    while (n >= 1024 && i < 3) { n /= 1024; i++; }
+    return `${n.toLocaleString('ru', { maximumFractionDigits: i > 1 ? 1 : 0 })} ${units[i]}`;
+  };
+
+  function fillDownloads() {
+    const items = data.downloads || [];
+    const act = (id, action) => () => send('downloadAction', { id, action });
+    const seen = new Set();
+    items.forEach((d, index) => {
+      seen.add(d.id);
+      let row = dl.rows.get(d.id);
+      if (!row) {
+        const name = h('button.main', { onclick: act(d.id, 'open') });
+        const note = h('small'), title = h('div'), acts = h('span.acts');
+        name.append(h('div', {}, title, note));
+        row = { el: h('li.row', {}, name, acts), name, title, note, acts, state: '' };
+        dl.rows.set(d.id, row);
+      }
+      row.title.textContent = d.name;
+      row.name.title = d.path;
+      const done = d.total > 0 ? `${bytes(d.received)} из ${bytes(d.total)}` : bytes(d.received);
+      row.note.textContent = d.missing ? 'Файл удалён или перемещён'
+        : d.state === 'go' ? (d.total > 0 ? `${Math.floor((d.received / d.total) * 100)}%, ${done}` : done)
+          : d.state === 'paused' ? `Пауза, ${done}`
+            : d.state === 'failed' ? 'Не скачалось' : d.state === 'cancelled' ? 'Отменено' : bytes(d.received || d.total);
+      const state_ = d.state + (d.missing ? '!' : '');
+      if (row.state !== state_) {
+        row.state = state_;
+        const b = (label, action) => h('button.plain', { onclick: act(d.id, action) }, label);
+        row.acts.replaceChildren(...(d.state === 'go' ? [b('Пауза', 'pause'), b('Отменить', 'cancel')]
+          : d.state === 'paused' ? [b('Продолжить', 'resume'), b('Отменить', 'cancel')]
+            : d.state === 'done' && !d.missing ? [b('Показать в папке', 'folder'), b('Убрать', 'remove')]
+              : [b('Скачать заново', 'retry'), b('Убрать', 'remove')]));
+        row.name.disabled = d.state !== 'done' || !!d.missing;
+      }
+      if (dl.list.children[index] !== row.el) dl.list.insertBefore(row.el, dl.list.children[index] || null);
+    });
+    for (const [id, row] of dl.rows) if (!seen.has(id)) { row.el.remove(); dl.rows.delete(id); }
+    dl.note.hidden = items.length > 0;
+  }
+
+  function downloadsPage() {
+    if (!dl.page) {
+      const all = (action) => () => send('downloadAction', { id: 0, action });
+      dl.list = h('ul.rows');
+      dl.note = h('p', {}, 'Здесь появятся скачанные файлы.');
+      dl.page = h('div.sheet', {}, h('h1', {}, 'Загрузки'),
+        h('div.line', {}, h('button.plain', { onclick: all('directory') }, 'Открыть папку'), h('button.plain', { onclick: all('clear') }, 'Очистить список')),
+        dl.note, dl.list);
+    }
+    fillDownloads();
+    return dl.page;
+  }
+
   const pages = {
+    downloads: downloadsPage,
     bookmarks: () => listPage('Закладки', data.bookmarks,
       'Закладок пока нет. Нажмите Ctrl+D на нужной странице или перенесите их из Opera GX.',
       (b) => linkRow(b, [b.folder, host(b.url)].filter(Boolean).join(', '),
@@ -722,8 +798,11 @@
       ]];
       const sounds = ['Звуки', [
         flag('key_sounds', 'Звуки печати', 'На сайтах, открытых до изменения, заработает после обновления страницы'),
-        field('Громкость', h('input', { type: 'range', min: 5, max: 100, step: 5, value: s.key_volume, ariaLabel: 'Громкость', style: 'width:220px',
+        field('Громкость печати', h('input', { type: 'range', min: 5, max: 100, step: 5, value: s.key_volume, ariaLabel: 'Громкость печати', style: 'width:220px',
           onchange: (e) => { set('key_volume', Number(e.target.value)); qvirqKeys('a', Number(e.target.value)); } })),
+        flag('tab_sounds', 'Звуки вкладок', 'При открытии и закрытии вкладки'),
+        field('Громкость вкладок', h('input', { type: 'range', min: 5, max: 100, step: 5, value: s.tab_volume, ariaLabel: 'Громкость вкладок', style: 'width:220px',
+          onchange: (e) => set('tab_volume', Number(e.target.value)) })),
       ]];
       const basic = [
         ['Блокировка рекламы', [
@@ -809,22 +888,20 @@
           flag('ask_download', 'Спрашивать, куда сохранить каждый файл'),
         ]],
         ['Система', [
+          flag('game_mode', 'Игровой режим', 'Пока открыта игра или другая программа на весь экран, фоновые вкладки засыпают сразу, а браузер уступает процессор'),
           pick('Усыплять вкладки, которые не открывали', 'sleep_minutes', [[0, 'Никогда'], [5, '5 минут'], [15, '15 минут'], [30, '30 минут'], [60, 'Час']], Number),
           flag('hardware_acceleration', 'Использовать аппаратное ускорение', restart),
           field('Вернуть настройки к начальным', button('Сбросить', () => send('resetSettings'))),
           h('p', {}, 'Пароли, закладки, история и ярлыки при сбросе остаются.'),
+          field('Журнал ошибок', button('Открыть', () => send('openLog'))),
         ]],
         ['О браузере', [
-          h('div.line', {}, h('img', { src: 'logo.svg', width: 40, height: 40, alt: '' }), h('span', {}, `Qvirq ${state.version}`)),
-          h('p', {}, `Движок Chromium (Microsoft Edge WebView2) ${data.engine || ''}. Обновляется вместе с Windows.`),
-          h('h3', {}, 'Новые версии Qvirq'),
-          flag('check_updates', 'Проверять при запуске', 'Браузер спрашивает GitHub, вышла ли новая версия'),
-          h('p', {}, 'Репозиторий на GitHub, где выходят выпуски. Если поле пустое, берётся официальный.'),
-          saved('update_repo', 'qviqliq/Qvirq'),
+          h('div.line', {}, h('img', { src: 'logo.svg', width: 40, height: 40, alt: '' }),
+            h('div', {}, h('div', {}, `Qvirq ${state.version}`), h('small', {}, 'Автор: qviqliq'))),
           h('div.line', {},
-            button('Проверить сейчас', () => send('checkUpdate')),
+            button('Проверить обновления', () => send('checkUpdate')),
             state.update.installable ? h('button.primary', { disabled: state.update.busy, onclick: () => send('installUpdate') }, 'Скачать и установить') : null,
-            state.update.available ? button('Открыть страницу выпуска', () => send('openUpdate')) : null,
+            state.update.available && !state.update.installable ? button('Открыть страницу выпуска', () => send('openUpdate')) : null,
             h('span.note', {}, state.update.status)),
         ]],
       ];
@@ -968,6 +1045,11 @@
       Glass.refresh();
     },
     data(d) {
+      // Ход загрузки приходит часто: меняются только строки списка.
+      if (d.downloads && dl.page?.isConnected) {
+        data.downloads = d.downloads;
+        return fillDownloads();
+      }
       if (d.suggestions) {
         if (document.activeElement !== $('address') || d.q !== $('address').value.toLowerCase()) return;
         if (!d.suggestions.length) return clearSuggestions();
@@ -1010,6 +1092,7 @@
   $('reload').onclick = () => send('reload');
   $('star').onclick = () => send('bookmark');
   $('shield').onclick = () => send('panel', { name: 'shield' });
+  $('pip').onclick = () => send('pip');
   $('menu').onclick = () => send('panel', { name: 'menu' });
   $('easy').onclick = () => send('panel', { name: 'customize' });
   $('install').onclick = () => send('extensionInstall', { source: state.url });
@@ -1020,7 +1103,7 @@
   addEventListener('keydown', (e) => { if (state.settings.key_sounds) qvirqTyped(e, state.settings.key_volume); }, true);
   for (const b of document.querySelectorAll('[data-side]')) {
     // «Начальная страница» открывает новую вкладку, остальные кнопки переключают раздел.
-    b.onclick = () => (b.dataset.side === 'page' ? send('newTab') : send('view', { name: state.view === b.dataset.side ? 'page' : b.dataset.side }));
+    b.onclick = () => (b.dataset.side === 'page' ? send('newTab') : send('view', { name: b.dataset.side }));
   }
   $('home').onclick = () => send('home');
   $('downloads').onclick = () => send('downloads');

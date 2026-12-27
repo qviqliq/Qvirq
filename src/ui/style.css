@@ -225,11 +225,18 @@ body:not(.sidebar) #strip { left: 44px; }
 .card > p { margin: 0; padding: 10px 0; max-width: none; }
 .card > .line, .card > .field { margin: 0; min-height: 52px; padding: 8px 0; }
 .card > .rows { margin: 0; }
-.card .check { flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 52px; }
-.card .check input { appearance: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: var(--line); position: relative; }
-.card .check input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 7px; background: #fff; transition: left .12s; }
-.card .check input:checked { background: var(--accent); }
-.card .check input:checked::after { left: 19px; background: var(--on-accent); }
+:is(.card, #panel) .check { flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 52px; }
+:is(.card, #panel) .check span { flex: 1; min-width: 0; }
+/* Переключатель: дорожка и бегунок, который переезжает с небольшим перелётом */
+:is(.card, #panel) .check input { appearance: none; width: 44px; height: 24px; margin: 0; flex: none; position: relative; border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 20%, var(--field)); box-shadow: inset 0 1px 3px #0005; transition: background-color .24s ease; }
+:is(.card, #panel) .check input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 1px 4px #0006;
+  transition: translate .26s cubic-bezier(.34, 1.45, .64, 1), width .16s ease, background-color .24s ease; }
+:is(.card, #panel) .check input:checked { background: var(--accent); }
+:is(.card, #panel) .check input:checked::after { translate: 20px 0; background: var(--on-accent); }
+:is(.card, #panel) .check:active input::after { width: 23px; }
+:is(.card, #panel) .check:active input:checked::after { translate: 15px 0; }
+@media (prefers-reduced-motion: reduce) { :is(.card, #panel) .check input, :is(.card, #panel) .check input::after { transition: none; } }
 .context { position: fixed; z-index: 6; min-width: 224px; display: flex; flex-direction: column; padding: 6px; background: var(--bar); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0006; }
 .context button { text-align: left; padding: 7px 12px; }
 
@@ -392,3 +399,17 @@ body.see-through #backdrop { opacity: .55; }
   body.glass #toolbar, body.glass #bar, body.glass #side, body.glass #panel, body.glass .card { background: var(--bar); backdrop-filter: none; }
 }
 body.glass #address-form, body.glass #address-form:focus-within { background: color-mix(in srgb, var(--field) var(--surface), transparent); }
+
+/* Сворачиваемые разделы панели */
+.fold summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; list-style: none; border-radius: 6px; cursor: default; }
+.fold summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border: solid var(--quiet); border-width: 0 2px 2px 0; rotate: -45deg; }
+.fold[open] > summary::after { rotate: 45deg; }
+.fold summary > * { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fold summary h2 { margin: 10px 0; }
+.fold .fold summary { color: var(--quiet); margin: 6px 0; }
+.rows .acts { display: flex; gap: 6px; flex: none; }
+.rows button.main:disabled { opacity: 1; }
+
+/* Две вкладки разделённого экрана помечены общей чертой снизу. */
+.tab.split { box-shadow: inset 0 -2px 0 var(--accent); }
+.tab.active.split { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }

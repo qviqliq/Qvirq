@@ -3,7 +3,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use tao::event_loop::EventLoopProxy;
-use webview2_com::{
+use webview2_com::{FocusChangedEventHandler, ProcessFailedEventHandler, 
     AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
     ContainsFullScreenElementChangedEventHandler, DownloadStartingEventHandler, PermissionRequestedEventHandler,
     DocumentTitleChangedEventHandler, FaviconChangedEventHandler, HistoryChangedEventHandler,
@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_SH
 use windows_core::{BOOL, HSTRING, Interface, PWSTR, Result};
 use wry::{WebView, WebViewExtWindows};
 
-use crate::{Event, TabEvent, blocker, downloads};
+use crate::{import::host_of, Event, TabEvent, blocker, downloads};
 
 /// То, что нужно блокировщику прямо внутри обработчика запроса.
 pub struct Rules {
@@ -32,11 +32,6 @@ impl Rules {
         let Some(host) = host_of(url) else { return false };
         self.allowed.iter().any(|s| host == *s || host.ends_with(&format!(".{s}")))
     }
-}
-
-pub fn host_of(url: &str) -> Option<String> {
-    let u = url::Url::parse(url).ok()?;
-    Some(u.host_str()?.trim_start_matches("www.").to_string())
 }
 
 /// Читает строку из выходного параметра COM.
@@ -312,6 +307,28 @@ pub fn attach(view: &WebView, id: u32, rules: Rc<RefCell<Rules>>, queue: Rc<down
                 &mut token,
             )?;
         }
+
+        let s = send.clone();
+        controller.add_GotFocus(
+            &FocusChangedEventHandler::create(Box::new(move |_, _| {
+                s(TabEvent::Focused);
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        let s = send.clone();
+        core.add_ProcessFailed(
+            &ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                if let Some(args) = args {
+                    let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                    args.ProcessFailedKind(&mut kind)?;
+                    s(TabEvent::Crashed(kind.0));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
 
         controller.add_AcceleratorKeyPressed(
             &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {

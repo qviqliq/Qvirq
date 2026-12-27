@@ -2,11 +2,6 @@
 
 use super::*;
 
-/// Действие, которое выполняется только после проверки владельца.
-pub enum Protected {
-    Reveal { index: usize, copy: bool },
-    Export { password: String },
-}
 
 impl App {
     /// Проверка действует минуту, чтобы не спрашивать на каждый пароль.
@@ -103,17 +98,11 @@ impl App {
         if !asked && !self.settings.check_updates {
             return;
         }
-        let Some(repo) = update::repo(&self.settings.update_repo) else {
-            if asked {
-                self.toast("Укажите репозиторий в виде владелец/название");
-            }
-            return;
-        };
         let (agent, events) = (blocker::agent(self.proxy.port), self.events.clone());
         self.update_status = "Проверяю".into();
         self.dirty = true;
         std::thread::spawn(move || {
-            let found = agent.map_err(|e| e.to_string()).and_then(|a| update::check(&a, &repo, env!("CARGO_PKG_VERSION")));
+            let found = agent.map_err(|e| e.to_string()).and_then(|a| update::check(&a, update::OFFICIAL, env!("CARGO_PKG_VERSION")));
             let _ = events.send_event(Event::Update(found));
         });
     }
@@ -187,40 +176,8 @@ impl App {
 }
 
 impl App {
-    pub fn tab_menu(&mut self, id: u32) {
-        let Some(i) = self.index(id) else { return };
-        let tab = &self.tabs[i];
-        let items = [
-            if tab.pinned { "Открепить" } else { "Закрепить" },
-            if tab.muted { "Включить звук" } else { "Выключить звук" },
-            "Дублировать",
-            "",
-            "Закрыть",
-            "Закрыть остальные, кроме закреплённых",
-            "Открыть закрытую вкладку",
-        ];
-        match menu::popup(self.window.hwnd() as isize, &items) {
-            Some(0) => self.pin(id),
-            Some(1) => self.toggle_mute(id),
-            Some(2) => {
-                let url = self.tabs[i].url.clone();
-                self.open(url);
-            }
-            Some(4) => self.close(id),
-            Some(5) => {
-                let others: Vec<u32> = self.tabs.iter().filter(|t| t.id != id && !t.pinned).map(|t| t.id).collect();
-                self.select(id);
-                for other in others {
-                    self.close(other);
-                }
-            }
-            Some(6) => self.shortcut("reopen"),
-            _ => {}
-        }
-    }
-
     /// Закреплённые вкладки всегда стоят первыми.
-    fn pin(&mut self, id: u32) {
+    pub(super) fn pin(&mut self, id: u32) {
         let Some(i) = self.index(id) else { return };
         let mut tab = self.tabs.remove(i);
         tab.pinned = !tab.pinned;
@@ -239,19 +196,39 @@ impl App {
         self.dirty = true;
     }
 
+    /// Замечает запуск и конец игры.
+    pub fn watch_game(&mut self) {
+        let playing = self.settings.game_mode && game::running();
+        match (playing, self.gaming.is_some()) {
+            (true, false) => {
+                self.gaming = Some(game::lower(&self.ui));
+                self.sleep_idle();
+            }
+            (false, true) => {
+                if let Some(lowered) = self.gaming.take() {
+                    game::restore(lowered);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Засыпают вкладки, к которым давно не возвращались и которые не заняты делом.
     pub fn sleep_idle(&mut self) {
+        // Во время игры фоновые вкладки засыпают сразу.
+        let playing = self.gaming.is_some();
         let after = u64::from(self.settings.sleep_minutes) * 60;
         #[cfg(debug_assertions)]
         let after = std::env::var("STRIZH_SLEEP_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(after);
-        if after == 0 {
+        if after == 0 && !playing {
             return;
         }
         let active = self.active;
         for tab in &mut self.tabs {
             let Some(view) = &tab.view else { continue };
-            let busy = tab.id == active || tab.asleep || tab.audio || tab.loading || self.operations.values().any(|o| o.0 == tab.id);
-            if busy || tab.used.elapsed().as_secs() < after {
+            let beside = self.split.is_some_and(|(a, b)| tab.id == a || tab.id == b);
+            let busy = tab.id == active || beside || tab.asleep || tab.audio || tab.loading || self.operations.values().any(|o| o.0 == tab.id);
+            if busy || (!playing && tab.used.elapsed().as_secs() < after) {
                 continue;
             }
             tab.asleep = true;

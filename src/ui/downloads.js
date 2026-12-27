@@ -112,7 +112,7 @@
       });
       for (const [id, row] of rows) if (!seen.has(id)) { row.li.remove(); rows.delete(id); }
       $('empty').hidden = items.length > 0;
-      $('clear').parentElement.hidden = !items.some((d) => d.state !== 'go' && d.state !== 'paused');
+      $('clear').hidden = !items.some((d) => d.state !== 'go' && d.state !== 'paused');
       busy = items.some((d) => d.state === 'go');
       if (byUser !== undefined) pinned = byUser;
       arm();
@@ -137,6 +137,7 @@
   };
 
   $('close').onclick = () => send('downloadsPopup', { open: false });
+  $('all').onclick = () => send('view', { name: 'downloads' });
   $('folder').onclick = () => send('downloadAction', { id: 0, action: 'directory' });
   $('clear').onclick = () => send('downloadAction', { id: 0, action: 'clear' });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') send('downloadsPopup', { open: false }); });

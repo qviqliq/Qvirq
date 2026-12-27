@@ -16,6 +16,8 @@
   if (blocking && /(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) youtube();
   if (window.top !== window) return;
   passwords();
+  // Щелчок по половине разделённого экрана: не всякий доходит до движка как смена фокуса.
+  addEventListener('pointerdown', (e) => { if (e.isTrusted) send({ t: 'focus' }); }, true);
   if (blocking) cosmetic();
 
   // Реклама YouTube приходит с того же домена, что и видео, поэтому запросами её не отсечь.

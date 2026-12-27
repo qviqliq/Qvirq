@@ -182,6 +182,11 @@ fn logins(path: &Path, key: &[u8; 32]) -> anyhow::Result<(Vec<Login>, usize)> {
     Ok((out, skipped))
 }
 
+pub fn host_of(url: &str) -> Option<String> {
+    let u = url::Url::parse(url).ok()?;
+    Some(u.host_str()?.trim_start_matches("www.").to_string())
+}
+
 pub fn origin(url: &str) -> Option<String> {
     let u = url::Url::parse(url).ok()?;
     matches!(u.scheme(), "http" | "https").then(|| u.origin().ascii_serialization())
@@ -268,7 +273,7 @@ fn icons(path: &Path, bookmarks: &[Bookmark]) -> HashMap<String, String> {
         return out;
     };
     for b in bookmarks {
-        let (Some(host), Some(origin)) = (crate::hooks::host_of(&b.url), origin(&b.url)) else { continue };
+        let (Some(host), Some(origin)) = (host_of(&b.url), origin(&b.url)) else { continue };
         if let Ok(png) = q.query_row([format!("{origin}/"), format!("{origin}0")], |r| r.get::<_, Vec<u8>>(0)) {
             out.insert(host, format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png)));
         }
