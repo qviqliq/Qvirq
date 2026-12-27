@@ -3,7 +3,7 @@
 //! Ключи: /silent без вопросов, /uninstall удалить.
 #![windows_subsystem = "windows"]
 
-use std::{env, fs, os::windows::process::CommandExt, path::Path, path::PathBuf, process::Command};
+use std::{env, fs, io::Read, os::windows::process::CommandExt, path::Path, path::PathBuf, process::Command};
 
 use anyhow::Context;
 use windows::Win32::{
@@ -12,7 +12,7 @@ use windows::Win32::{
 };
 use windows_core::{GUID, HSTRING, Interface, PCWSTR};
 
-const APP: &[u8] = include_bytes!(env!("QVIRQ_EXE"));
+const PACKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/app.gz"));
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Qvirq";
 const WEBVIEW: &str = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
@@ -31,6 +31,13 @@ fn main() {
         }
         std::process::exit(1);
     }
+}
+
+/// Распаковывает программу. Контрольная сумма gzip не даст записать повреждённый файл.
+fn unpack() -> std::io::Result<Vec<u8>> {
+    let mut app = Vec::new();
+    flate2::read::GzDecoder::new(PACKED).read_to_end(&mut app)?;
+    Ok(app)
 }
 
 fn ask(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
@@ -80,7 +87,8 @@ fn install(silent: bool) -> anyhow::Result<()> {
     }
     fs::create_dir_all(&dir).with_context(|| format!("не создать папку {}", dir.display()))?;
     let exe = dir.join("qvirq.exe");
-    if !retry(silent, || fs::write(&exe, APP))? {
+    let app = unpack().context("установщик повреждён")?;
+    if !retry(silent, || fs::write(&exe, &app))? {
         return Ok(());
     }
     let remover = dir.join("uninstall.exe");
@@ -99,7 +107,7 @@ fn install(silent: bool) -> anyhow::Result<()> {
     text_value(UNINSTALL, "QuietUninstallString", &format!("{remove} /silent"))?;
     number_value(UNINSTALL, "NoModify", 1)?;
     number_value(UNINSTALL, "NoRepair", 1)?;
-    number_value(UNINSTALL, "EstimatedSize", (APP.len() / 1024) as u32)?;
+    number_value(UNINSTALL, "EstimatedSize", (app.len() / 1024) as u32)?;
 
     if silent {
         return Ok(());
@@ -205,4 +213,12 @@ fn has_webview() -> bool {
     ]
     .iter()
     .any(|(root, key)| read_text(*root, key, "pv").is_some_and(|v| !v.is_empty() && v != "0.0.0.0"))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn packed_program_is_intact() {
+        assert_eq!(super::unpack().unwrap(), std::fs::read(env!("QVIRQ_EXE")).unwrap());
+    }
 }

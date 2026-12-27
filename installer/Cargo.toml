@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1"
+flate2 = "1"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_System_Com",
@@ -16,6 +17,7 @@ windows-core = "0.62"
 
 [build-dependencies]
 winresource = "0.1"
+flate2 = "1"
 
 [profile.release]
 strip = true
