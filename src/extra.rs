@@ -100,6 +100,9 @@ impl App {
     }
 
     pub fn check_update(&mut self, asked: bool) {
+        if !asked && !self.settings.check_updates {
+            return;
+        }
         let Some(repo) = update::repo(&self.settings.update_repo) else {
             if asked {
                 self.toast("Укажите репозиторий в виде владелец/название");
@@ -115,19 +118,57 @@ impl App {
         });
     }
 
-    pub fn update_checked(&mut self, found: Result<Option<(String, String)>, String>) {
-        self.update_page.clear();
+    pub fn update_checked(&mut self, found: Result<Option<update::Release>, String>) {
+        self.release = None;
         self.update_status = match found {
-            Ok(Some((version, page))) => {
-                self.update_page = page;
-                let text = format!("Вышла версия {version}");
-                self.toast(&format!("{text}. Открыть страницу можно в настройках, раздел «О браузере»"));
+            Ok(Some(release)) => {
+                let text = format!("Вышла версия {}", release.version);
+                self.toast(&format!("{text}. Установить можно в настройках, раздел «О браузере»"));
+                self.release = Some(release);
                 text
             }
             Ok(None) => "У вас последняя версия".into(),
             Err(e) => e,
         };
         self.dirty = true;
+    }
+
+    /// Кнопка «Скачать и установить».
+    pub fn install_update(&mut self) {
+        let Some((url, sum)) = self.release.as_ref().and_then(|r| r.installer.clone()) else { return };
+        if std::mem::replace(&mut self.updating, true) {
+            return;
+        }
+        let (agent, events) = (blocker::agent(self.proxy.port), self.events.clone());
+        self.update_status = "Скачиваю установщик".into();
+        self.dirty = true;
+        std::thread::spawn(move || {
+            let file = agent.map_err(|e| e.to_string()).and_then(|a| update::download(&a, &url, &sum));
+            let _ = events.send_event(Event::Downloaded(file));
+        });
+    }
+
+    pub fn update_downloaded(&mut self, file: Result<std::path::PathBuf, String>) {
+        self.updating = false;
+        self.dirty = true;
+        let file = match file {
+            Ok(f) => f,
+            Err(e) => {
+                self.update_status = e.clone();
+                return self.toast(&e);
+            }
+        };
+        self.update_status = "Установщик скачан и проверен".into();
+        let answer = rfd::MessageDialog::new()
+            .set_parent(&self.window)
+            .set_title("Обновление Qvirq")
+            .set_description("Qvirq закроется, и запустится установщик новой версии. Вкладки сохранятся. Продолжить?")
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if answer == rfd::MessageDialogResult::Yes {
+            self.run_after_quit = Some(file);
+            self.quit = true;
+        }
     }
 
     /// false — пользователь передумал закрывать браузер, пока что-то качается.

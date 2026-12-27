@@ -13,6 +13,7 @@ mod hooks;
 mod import;
 mod menu;
 mod proxy;
+mod shot;
 mod single;
 mod store;
 mod toolbar;
@@ -43,7 +44,9 @@ pub enum Event {
     ExtensionClose,
     ExtensionMeasure,
     ExtensionSize(f64, f64),
-    Update(Result<Option<(String, String)>, String>),
+    Update(Result<Option<update::Release>, String>),
+    Downloaded(Result<std::path::PathBuf, String>),
+    Shot(shot::Kind, Option<String>),
     Verified(extra::Protected, bool),
     Ui(String),
     Tab(u32, TabEvent),
@@ -167,6 +170,9 @@ enum Command {
     BackupImport { password: String },
     CheckUpdate,
     OpenUpdate,
+    InstallUpdate,
+    ShotMenu,
+    ShotSave { data: String },
     TabMenu { id: u32 },
     Mute { id: u32 },
     ExtensionPopup { id: String, right: f64 },
@@ -236,7 +242,11 @@ struct App {
     ext_closed: (String, Instant),
     ext_opened: Instant,
     update_status: String,
-    update_page: String,
+    release: Option<update::Release>,
+    updating: bool,
+    run_after_quit: Option<std::path::PathBuf>,
+    /// Показана ли сейчас панель закладок: пустая не занимает место.
+    bar_was: bool,
     /// Значки сайтов по домену, для закладок и ярлыков.
     icons: HashMap<String, String>,
     lists_status: String,
@@ -319,6 +329,7 @@ fn asset(path: &str) -> (&'static str, &'static [u8]) {
         "/downloads.html" => ("text/html", include_bytes!("ui/downloads.html")),
         "/downloads.js" => ("text/javascript", include_bytes!("ui/downloads.js")),
         "/sound.js" => ("text/javascript", include_bytes!("ui/sound.js")),
+        "/glass.js" => ("text/javascript", include_bytes!("ui/glass.js")),
         "/style.css" => ("text/css", include_bytes!("ui/style.css")),
         "/logo.svg" => ("image/svg+xml", include_bytes!("../assets/qvirq.svg")),
         _ => ("text/html", include_bytes!("ui/index.html")),
@@ -453,7 +464,10 @@ impl App {
             ext_closed: (String::new(), Instant::now()),
             ext_opened: Instant::now(),
             update_status: String::new(),
-            update_page: String::new(),
+            release: None,
+            updating: false,
+            run_after_quit: None,
+            bar_was: false,
             look: json!({ "h": 315, "k": 1, "mode": "dark", "style": "gx" }),
             icons,
             lists_status: "Списки фильтров загружаются".into(), vpn_status: String::new(),
@@ -472,6 +486,7 @@ impl App {
         }
         engine::apply(&app.ui, &app.settings);
         toolbar::map_wallpapers(&app.ui, &app.store.dir);
+        app.apply_glass();
         let restored = session.tabs.len();
         for t in session.tabs {
             let id = app.push_tab(t.url, t.title);
@@ -569,13 +584,37 @@ impl App {
     }
 
     /// Показывает только активную страницу и подгоняет её под окно.
+    fn bar_shown(&self) -> bool {
+        self.settings.bookmarks_bar && !self.bookmarks.is_empty()
+    }
+
+    /// Восемь сайтов, которые открывали чаще всего и которых ещё нет в ярлыках.
+    fn top_sites(&self) -> Vec<Value> {
+        let pinned: Vec<String> = self.settings.shortcuts.iter().filter_map(|s| hooks::host_of(&s.url)).collect();
+        let mut visits: HashMap<String, (usize, String)> = HashMap::new();
+        for v in &self.history {
+            let Ok(url) = url::Url::parse(&v.url) else { continue };
+            let Some(host) = hooks::host_of(&v.url) else { continue };
+            if pinned.contains(&host) {
+                continue;
+            }
+            visits.entry(host).or_insert_with(|| (0, format!("{}/", url.origin().ascii_serialization()))).0 += 1;
+        }
+        let mut top: Vec<_> = visits.into_iter().collect();
+        top.sort_by(|a, b| b.1.0.cmp(&a.1.0).then(a.0.cmp(&b.0)));
+        top.into_iter()
+            .take(8)
+            .map(|(host, (_, url))| json!({ "title": host.trim_start_matches("www."), "url": url, "icon": self.icon_for(&url) }))
+            .collect()
+    }
+
     fn layout(&mut self) {
         let size = self.window.inner_size().to_logical::<f64>(self.window.scale_factor());
         if size.width < 1.0 {
             return;
         }
         let _ = self.ui.set_bounds(bounds(0.0, 0.0, size.width, size.height));
-        let bar = if self.settings.bookmarks_bar { BAR } else { 0.0 };
+        let bar = if self.bar_shown() { BAR } else { 0.0 };
         let top = TABS + TOOLBAR + bar + if self.pending.is_some() { PROMPT } else { 0.0 };
         let edge = if self.window.is_maximized() { 0.0 } else { EDGE };
         let right = if self.panel.is_empty() { edge } else { PANEL };
@@ -851,7 +890,10 @@ impl App {
             "version": env!("CARGO_PKG_VERSION"),
             "extButtons": self.buttons.iter().map(|b| json!({ "id": b.id, "name": b.name, "icon": b.icon })).collect::<Vec<_>>(),
             "extOpen": self.ext_popup.as_ref().map(|p| p.0.as_str()),
-            "update": json!({ "status": self.update_status, "available": !self.update_page.is_empty() }),
+            "update": json!({ "status": self.update_status, "available": self.release.is_some(), "busy": self.updating,
+                "installable": self.release.as_ref().is_some_and(|r| r.installer.is_some()) }),
+            "barShown": self.bar_shown(),
+            "top": if self.view == "page" && url.is_empty() && self.settings.show_top { self.top_sites() } else { Vec::new() },
             "downloads": self.download_summary(),
             "blockedCount": blocked.iter().map(|b| b.1.0).sum::<u32>(),
             "blocked": blocked.iter().take(60).map(|(host, (n, kind))| json!({
@@ -900,11 +942,23 @@ impl App {
 
     fn show(&mut self, view: &str) {
         self.view = view.into();
+        if view != "page" && self.panel == "customize" {
+            self.panel.clear();
+        }
         self.overlay = false;
         let _ = self.ui.focus();
         self.layout();
         self.push_view_data();
         self.dirty = true;
+    }
+
+    pub fn apply_glass(&self) {
+        let dark = match self.settings.mode.as_str() {
+            "light" => false,
+            "dark" => true,
+            _ => self.window.theme() == tao::window::Theme::Dark,
+        };
+        engine::glass(&self.ui, self.window.hwnd() as isize, self.settings.glass && self.settings.glass_desktop, dark);
     }
 
     fn save_settings(&mut self) {
@@ -919,6 +973,7 @@ impl App {
         }
         self.queue.ask.set(self.settings.ask_download);
         engine::apply(&self.ui, &self.settings);
+        self.apply_glass();
         let script = self.page_script();
         for t in &self.tabs {
             if let Some(v) = &t.view {
@@ -1678,10 +1733,13 @@ impl App {
             Command::BackupImport { password } => self.restore(&password),
             Command::CheckUpdate => self.check_update(true),
             Command::OpenUpdate => {
-                if !self.update_page.is_empty() {
-                    self.open(self.update_page.clone());
+                if let Some(page) = self.release.as_ref().map(|r| r.page.clone()) {
+                    self.open(page);
                 }
             }
+            Command::InstallUpdate => self.install_update(),
+            Command::ShotMenu => self.shot_menu(),
+            Command::ShotSave { data } => self.shot_save(&data),
             Command::TabMenu { id } => self.tab_menu(id),
             Command::Mute { id } => self.toggle_mute(id),
             Command::ExtensionPopup { id, right } => self.extension_popup(id, right),
@@ -1799,6 +1857,7 @@ impl App {
             "bookmark" => self.command(Command::Bookmark),
             "history" => self.show("history"),
             "downloads" => self.command(Command::Downloads),
+            "screenshot" => self.shot_menu(),
             "search-tabs" => {
                 let _ = self.ui.focus();
                 self.call("searchTabs", Value::Null);
@@ -1997,6 +2056,10 @@ impl App {
         if !std::mem::take(&mut self.dirty) {
             return;
         }
+        if self.bar_was != self.bar_shown() {
+            self.bar_was = !self.bar_was;
+            self.layout();
+        }
         self.push_state();
         self.save_session();
     }
@@ -2090,6 +2153,8 @@ fn run() -> anyhow::Result<()> {
                 Event::ExtensionMeasure => app.measure_extension(),
                 Event::ExtensionSize(w, h) => app.size_extension(w, h),
                 Event::Update(found) => app.update_checked(found),
+                Event::Downloaded(file) => app.update_downloaded(file),
+                Event::Shot(kind, data) => app.shot_ready(kind, data),
                 Event::Verified(action, ok) => app.verified(action, ok),
                 Event::Ui(body) => match serde_json::from_str(&body) {
                     Ok(c) => app.command(c),
@@ -2162,6 +2227,16 @@ fn run() -> anyhow::Result<()> {
             }
         }
         if leaving {
+            // Установщик запускается только после согласия на выход.
+            if let Some(file) = app.run_after_quit.take() {
+                #[cfg(debug_assertions)]
+                if std::env::var_os("STRIZH_UPDATE_NO_RUN").is_some() {
+                    eprintln!("update ready: {}", file.display());
+                    *flow = ControlFlow::Exit;
+                    return;
+                }
+                let _ = std::process::Command::new(file).spawn();
+            }
             *flow = ControlFlow::Exit;
         }
     });

@@ -5,7 +5,7 @@
   color-scheme: light dark;
   --frame: light-dark(oklch(.90 calc(.028 * var(--k)) var(--h)), oklch(.255 calc(.052 * var(--k)) var(--h)));
   --bar: light-dark(oklch(.975 calc(.01 * var(--k)) var(--h)), oklch(.31 calc(.052 * var(--k)) var(--h)));
-  --page: light-dark(oklch(.985 calc(.006 * var(--k)) var(--h)), oklch(.375 calc(.042 * var(--k)) var(--h)));
+  --page: light-dark(oklch(.985 calc(.006 * var(--k)) var(--h)), oklch(.235 calc(.038 * var(--k)) var(--h)));
   --field: light-dark(oklch(.94 calc(.018 * var(--k)) var(--h)), oklch(.345 calc(.05 * var(--k)) var(--h)));
   --ink: light-dark(oklch(.25 calc(.05 * var(--k)) var(--h)), oklch(.96 calc(.012 * var(--k)) var(--h)));
   --quiet: light-dark(oklch(.47 calc(.045 * var(--k)) var(--h)), oklch(.80 calc(.03 * var(--k)) var(--h)));
@@ -39,7 +39,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .tab .pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 11px; text-align: left; border-radius: 0; }
 .tab .pick:hover { background: none; }
 .tab span:not(.favicon) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tab .close { width: 22px; height: 22px; margin-right: 6px; display: grid; place-items: center; flex: none; border-radius: 11px; }
+.tab .close { width: 24px; height: 24px; margin-right: 6px; display: grid; place-items: center; flex: none; border-radius: 11px; }
 .tab .close svg { width: 12px; height: 12px; }
 .tab:not(.active):not(:hover) .close { visibility: hidden; }
 .favicon { width: 16px; height: 16px; flex: none; border-radius: 3px; }
@@ -105,7 +105,7 @@ code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; user-
 /* Стартовая страница */
 .start { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; }
 /* Крупные карточки сайтов со срезанным уголком */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, 196px); justify-content: center; gap: 22px; width: 100%; max-width: 1286px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, 196px); justify-content: center; gap: 22px; width: 100%; max-width: 1286px; }
 .tile { position: relative; height: 120px; }
 .face { --card: 260; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 12px; border-radius: 6px; color: #fff;
   background: linear-gradient(160deg, oklch(.66 .14 var(--card)), oklch(.50 .16 var(--card)));
@@ -205,7 +205,7 @@ body:not(.sidebar) #strip { left: 44px; }
 .tab:not(.active)::after { content: ""; position: absolute; right: 0; top: 11px; bottom: 7px; width: 1px; background: var(--line); }
 .tab.active { box-shadow: inset 0 2px 0 var(--accent); }
 #address-form { border-radius: 8px; }
-#vpn { height: 22px; margin: 0 0 0 4px; padding: 0 8px; border-radius: 5px; font-size: 11px; flex: none; }
+#vpn { height: 26px; margin: 0 0 0 4px; padding: 0 9px; border-radius: 5px; font-size: 11px; flex: none; }
 #star { border-radius: 6px; }
 
 /* Страница настроек: меню слева, поиск сверху, разделы карточками */
@@ -339,3 +339,56 @@ dialog.wide { width: min(560px, 90vw); }
 .start { position: relative; isolation: isolate; }
 .start .live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; }
 .walls .wall > b:only-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; }
+
+/* Начальная страница: поиск и часто посещаемые */
+::placeholder { color: var(--quiet); opacity: 1; }
+input[type=range] { min-height: 24px; }
+.start { gap: 30px; }
+.finder { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 620px; min-height: 52px; padding: 0 18px; background: var(--bar); border: 1px solid var(--line); border-radius: 12px; color: var(--quiet); }
+.finder:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+.finder input { flex: 1; min-width: 0; height: 50px; background: none; border: 0; outline: 0; font-size: 16px; color: var(--ink); user-select: text; }
+.top { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 900px; }
+.top button { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; padding: 12px 6px; border-radius: 10px; background: color-mix(in srgb, var(--bar) 80%, transparent); }
+.top span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+.top .favicon { width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
+.card details { padding: 10px 0; }
+.card summary { min-height: 28px; cursor: default; }
+dialog.huge { width: min(1000px, 92vw); max-width: 92vw; }
+.stage { position: relative; max-height: 62vh; overflow: auto; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 6px; }
+.stage img { display: block; width: 100%; }
+.stage.selecting { cursor: crosshair; touch-action: none; user-select: none; }
+.pick-area { position: absolute; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); pointer-events: none; }
+
+/* Жидкое стекло */
+.slide { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 8px 0; }
+.slide input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.slide output { color: var(--quiet); font-variant-numeric: tabular-nums; }
+#backdrop { position: fixed; inset: 0; z-index: -1; }
+#backdrop .live { width: 100%; height: 100%; object-fit: cover; }
+.wp-aurora { background:
+  radial-gradient(60% 70% at 15% 10%, oklch(.68 .17 var(--h)), transparent 70%),
+  radial-gradient(55% 60% at 90% 25%, oklch(.70 .14 calc(var(--h) - 90)), transparent 70%),
+  radial-gradient(70% 70% at 60% 100%, oklch(.62 .16 calc(var(--h) + 60)), transparent 70%), var(--frame); }
+body.glass { background: transparent; }
+body.glass #strip, body.glass #content { background: transparent; }
+body.glass #toolbar, body.glass #bar, body.glass #side, body.glass #panel, body.glass #prompt, body.glass .tab.active {
+  background: color-mix(in srgb, var(--bar) var(--tint), transparent);
+  backdrop-filter: blur(var(--frost)) saturate(var(--saturate)) var(--lens,);
+}
+body.glass #strip { background: color-mix(in srgb, var(--frame) var(--tint), transparent); backdrop-filter: blur(var(--frost)) saturate(var(--saturate)); }
+body.glass .card, body.glass .finder, body.glass dialog, body.glass .top button, body.glass .face.add, body.glass .report {
+  background: color-mix(in srgb, var(--bar) var(--surface), transparent);
+  backdrop-filter: blur(var(--frost)) saturate(var(--saturate)) var(--lens,);
+}
+/* Блик по краю, как у настоящего стекла */
+body.glass .card, body.glass .finder, body.glass dialog, body.glass .top button, body.glass #panel {
+  border-color: color-mix(in srgb, #fff 22%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+}
+/* Разделы с длинным текстом остаются читаемыми */
+body.glass .settings, body.glass .sheet { min-height: 100%; background: color-mix(in srgb, var(--page) var(--tint), transparent); }
+body.see-through #backdrop { opacity: .55; }
+@media (prefers-reduced-transparency: reduce) {
+  body.glass #toolbar, body.glass #bar, body.glass #side, body.glass #panel, body.glass .card { background: var(--bar); backdrop-filter: none; }
+}
+body.glass #address-form, body.glass #address-form:focus-within { background: color-mix(in srgb, var(--field) var(--surface), transparent); }

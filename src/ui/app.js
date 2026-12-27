@@ -79,6 +79,28 @@
   const set = (key, value) => send('set', { key, value });
   const wallUrl = () => `url("wallpaper?${state.settings.wallpaper_version}")`;
 
+
+  /** Стекло: под всем окном лежат обои, а панели поверх них размывают и преломляют их. */
+  function applyGlass(s) {
+    const root = document.documentElement;
+    const back = $('backdrop');
+    document.body.classList.toggle('glass', s.glass);
+    document.body.classList.toggle('see-through', s.glass && s.glass_desktop);
+    back.hidden = !s.glass;
+    Glass.set(s.glass, s.glass_refraction);
+    if (!s.glass) { if (back.firstChild) back.replaceChildren(); return; }
+    root.style.setProperty('--frost', (s.glass_frost * 0.28).toFixed(1) + 'px');
+    root.style.setProperty('--saturate', (60 + s.glass_saturation * 1.8).toFixed(0) + '%');
+    root.style.setProperty('--tint', (12 + s.glass_tint * 0.7).toFixed(0) + '%');
+    root.style.setProperty('--surface', (20 + s.glass_surface * 0.6).toFixed(0) + '%');
+    const key = [s.wallpaper, s.wallpaper_version, s.live_file].join();
+    if (back.dataset.key === key && back.hasChildNodes() === (s.wallpaper === 'live')) return;
+    back.dataset.key = key;
+    back.className = 'wp-' + (s.wallpaper === 'none' && !s.glass_desktop ? 'aurora' : s.wallpaper);
+    back.style.backgroundImage = s.wallpaper === 'custom' ? wallUrl() : '';
+    back.replaceChildren(...(s.wallpaper === 'live' ? [liveWallpaper(s)] : []));
+  }
+
   function applyLook(s) {
     const theme = THEMES.find((t) => t[0] === s.theme);
     const root = document.documentElement;
@@ -86,17 +108,18 @@
     root.style.setProperty('--k', theme ? theme[3] : 1);
     root.dataset.mode = s.mode;
     root.dataset.style = s.style;
+    applyGlass(s);
     const look = { h: Number(root.style.getPropertyValue('--h')), k: Number(root.style.getPropertyValue('--k')), mode: s.mode, style: s.style };
     if (JSON.stringify(look) !== sentLook) { sentLook = JSON.stringify(look); send('look', look); }
     downloadButton(state.downloads);
     document.querySelector('[data-side=bookmarks]').hidden = !s.side_bookmarks;
     $('install').hidden = !(state.view === 'page' && STORE_ITEM.test(state.url));
-    const bar = s.bookmarks_bar ? 34 : 0;
+    const bar = state.barShown ? 34 : 0;
     root.style.setProperty('--top', 84 + bar + (state.prompt ? 46 : 0) + 'px');
     document.body.classList.toggle('sidebar', s.sidebar && !state.fullscreen);
     const at = state.view === 'page' ? (state.url ? '' : 'page') : state.view;
     document.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('current', b.dataset.side === at));
-    $('bar').hidden = !s.bookmarks_bar;
+    $('bar').hidden = !state.barShown;
     $('home').hidden = !s.home_button;
     $('address').placeholder = 'Адрес или поиск в ' + ({ yandex: 'Яндексе', duckduckgo: 'DuckDuckGo', bing: 'Bing' }[s.search] || 'Google');
   }
@@ -149,8 +172,7 @@
         onclick: () => go(b.url),
         onauxclick: (e) => { if (e.button === 1) behind(b.url); },
         oncontextmenu: (e) => { e.preventDefault(); send('bookmarkMenu', { url: b.url }); },
-      }, mark(b), h('span', {}, b.title))),
-      ...(state.bar.length ? [] : [h('p', {}, 'Нажмите звёздочку в адресной строке, и страница появится здесь.')]));
+      }, mark(b), h('span', {}, b.title))));
   }
 
   let addressTab = 0, addressUrl = null;
@@ -190,6 +212,7 @@
     $('back').disabled = !state.back;
     $('forward').disabled = !state.forward;
     $('reload').disabled = !state.url;
+    $('shot').hidden = !state.url || state.view !== 'page';
     $('reload').firstElementChild.firstElementChild.setAttribute('href', state.loading ? '#i-stop' : '#i-reload');
     $('star').hidden = !state.url;
     $('star').classList.toggle('on', state.bookmarked);
@@ -201,6 +224,7 @@
     $('shield-count').textContent = off ? 'выкл' : state.blockedCount;
     const on = s.vpn !== 'off';
     $('vpn').setAttribute('aria-pressed', on);
+    $('vpn').textContent = on ? 'VPN вкл' : 'VPN выкл';
     $('vpn').title = on ? (state.vpnStatus || 'VPN включён') : 'VPN выключен. Нажмите, чтобы включить';
     $('prompt').hidden = !state.prompt;
     if (state.prompt) {
@@ -266,6 +290,27 @@
     image.src = URL.createObjectURL(file);
   }
 
+  function glassSettings(s) {
+    const slider = (key, label) => {
+      const out = h('output', {}, s[key]);
+      return h('label.slide', {}, h('span', {}, label), out,
+        h('input', { type: 'range', min: 0, max: 100, value: s[key], oninput: (e) => { out.textContent = e.target.value; }, onchange: (e) => set(key, Number(e.target.value)) }));
+    };
+    const usual = { glass_frost: 57, glass_tint: 59, glass_refraction: 67, glass_saturation: 67, glass_surface: 100 };
+    return [
+      toggle(s.glass, 'Включить стекло', 'Полупрозрачные панели с размытием и преломлением', (v) => set('glass', v)),
+      s.glass ? [
+        toggle(s.glass_desktop, 'Просвечивать рабочий стол', 'Нужна Windows 11. Сайты остаются непрозрачными', (v) => set('glass_desktop', v)),
+        slider('glass_frost', 'Матовость'),
+        slider('glass_tint', 'Оттенок'),
+        slider('glass_refraction', 'Преломление'),
+        slider('glass_saturation', 'Насыщенность'),
+        slider('glass_surface', 'Плотность карточек'),
+        h('button.plain', { onclick: () => Object.entries(usual).forEach(([k, v]) => set(k, v)) }, 'Как было'),
+      ] : null,
+    ];
+  }
+
   function customize() {
     const s = state.settings;
     const swatch = (id, name, hue, k) => {
@@ -277,6 +322,8 @@
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => e.target.files[0] && chooseWallpaper(e.target.files[0]) });
     return [
       h('button.primary', { style: 'width:100%', onclick: () => { send('panel', { name: 'customize' }); send('view', { name: 'settings' }); } }, 'Все настройки'),
+      h('h2', {}, 'Жидкое стекло'),
+      glassSettings(s),
       h('h2', {}, 'Цветовая тема'),
       h('div.swatches', {}, THEMES.map((t) => swatch(...t)), swatch('custom', 'Свой', s.hue, 1)),
       h('h3', {}, 'Свой цвет'),
@@ -325,7 +372,7 @@
     const scroll = panelKey.startsWith(`["${name}"`) ? $('panel').scrollTop : 0;
     panelKey = key;
     const parts = name === 'shield' ? protection() : name === 'menu' ? menu() : name === 'customize' ? customize() : [];
-    $('panel').replaceChildren(...parts.filter(Boolean));
+    $('panel').replaceChildren(...parts.flat(Infinity).filter(Boolean));
     $('panel').scrollTop = scroll;
   }
 
@@ -455,15 +502,88 @@
       h('button.edit', { ariaLabel: 'Изменить ярлык', title: 'Изменить', onclick: () => editShortcut(index) }, icon('pen'))), index);
   }
 
+  // Поле поиска создаётся один раз, чтобы перерисовка не стирала набранное.
+  let finder = null;
+  function searchBox(s) {
+    if (!finder) {
+      const input = h('input', { type: 'search', ariaLabel: 'Поиск в интернете', spellcheck: false, autocomplete: 'off' });
+      finder = h('form.finder', {
+        onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) { go(input.value); input.value = ''; } },
+      }, icon('search'), input);
+    }
+    finder.querySelector('input').placeholder = 'Найти в ' + ({ yandex: 'Яндексе', duckduckgo: 'DuckDuckGo', bing: 'Bing' }[s.search] || 'Google') + ' или открыть адрес';
+    return finder;
+  }
+
+  const topSites = () => h('nav.top', { ariaLabel: 'Часто посещаемые' }, state.top.map((t) => h('button', {
+    title: t.url,
+    onclick: () => go(t.url),
+    onauxclick: (e) => { if (e.button === 1) behind(t.url); },
+  }, mark(t), h('span', {}, t.title))));
+
+  /** Готовый снимок: при выборе области сначала обводим нужное мышью. */
+  function showShot({ data: png, mode }) {
+    const dialog = $('dialog');
+    if (dialog.open) return;
+    const img = h('img', { src: 'data:image/png;base64,' + png, alt: 'Снимок страницы', draggable: false });
+    const frame = h('div.pick-area', { hidden: true });
+    const stage = h('div.stage', {}, img, frame);
+    let area = null, from = null;
+    if (mode === 'area') {
+      const at = (e) => {
+        const r = img.getBoundingClientRect();
+        return [Math.min(Math.max(e.clientX - r.left, 0), r.width), Math.min(Math.max(e.clientY - r.top, 0), r.height)];
+      };
+      stage.classList.add('selecting');
+      stage.onpointerdown = (e) => { from = at(e); area = null; frame.hidden = true; stage.setPointerCapture(e.pointerId); };
+      stage.onpointermove = (e) => {
+        if (!from) return;
+        const to = at(e);
+        area = [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
+        Object.assign(frame.style, { left: area[0] + 'px', top: area[1] + 'px', width: area[2] + 'px', height: area[3] + 'px' });
+        frame.hidden = false;
+      };
+      stage.onpointerup = () => { from = null; };
+    }
+    // Целый снимок или обведённая часть, в точках самой картинки.
+    const canvas = () => {
+      const k = img.naturalWidth / img.getBoundingClientRect().width;
+      const [x, y, w, height] = area && area[2] > 4 && area[3] > 4 ? area.map((v) => Math.round(v * k)) : [0, 0, img.naturalWidth, img.naturalHeight];
+      const c = h('canvas', { width: w, height });
+      c.getContext('2d').drawImage(img, x, y, w, height, 0, 0, w, height);
+      return c;
+    };
+    const done = () => dialog.close();
+    dialog.replaceChildren(h('div', {},
+      h('h2', { style: 'margin-top:0' }, 'Снимок страницы'),
+      mode === 'area' ? h('p', {}, 'Обведите область мышью. Без выделения сохранится всё.') : null,
+      stage,
+      h('div.line', {},
+        h('button.plain', { type: 'button', onclick: done }, 'Закрыть'),
+        h('button.plain', {
+          type: 'button',
+          onclick: () => canvas().toBlob((blob) => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+            .then(() => { done(); App.toast('Снимок скопирован'); }, () => App.toast('Скопировать не удалось'))),
+        }, 'Копировать'),
+        h('button.primary', { type: 'button', onclick: () => { send('shotSave', { data: canvas().toDataURL('image/png').split(',')[1] }); done(); } }, 'Сохранить в файл'))));
+    dialog.addEventListener('close', () => { dialog.classList.remove('huge'); dialog.replaceChildren(); send('overlay', { on: false }); }, { once: true });
+    dialog.classList.add('huge');
+    send('overlay', { on: true });
+    dialog.showModal();
+  }
+
   function startPage() {
     const s = state.settings;
     const tiles = h('div.tiles', {},
       state.shortcuts.map(card),
       h('div.tile', {}, h('button.face.add', { title: 'Добавить ярлык', ariaLabel: 'Добавить ярлык', onclick: () => editShortcut() }, icon('plus'))));
-    const page = h('div.start.wp-' + s.wallpaper, {},
-      s.wallpaper === 'live' ? liveWallpaper(s) : null,
-      s.show_shortcuts ? tiles : null);
-    if (s.wallpaper === 'custom') page.style.backgroundImage = wallUrl();
+    // Со стеклом обои лежат под всем окном, а не только под начальной страницей.
+    const page = h(s.glass ? 'div.start' : 'div.start.wp-' + s.wallpaper, {},
+      s.wallpaper === 'live' && !s.glass ? liveWallpaper(s) : null,
+      searchBox(s),
+      s.show_shortcuts ? tiles : null,
+      state.top.length ? topSites() : null);
+    if (s.wallpaper === 'custom' && !s.glass) page.style.backgroundImage = wallUrl();
     return page;
   }
 
@@ -516,7 +636,7 @@
         h('button', { onclick: () => send('removeBookmark', { url: b.url }) }, 'Удалить'))),
 
     history: () => {
-      const page = listPage('История', data.history, 'История пуста.',
+      const page = listPage('История', data.history, 'Здесь появятся страницы, которые вы открывали. Их можно найти по названию или адресу и в любой момент удалить.',
         (v) => linkRow(v, `${host(v.url)}, ${new Date(v.at * 1000).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`));
       if (data.history.length) {
         let armed = false;
@@ -621,9 +741,11 @@
             field('Через что подключаться', options(s.vpn_preferred, [['warp', 'Cloudflare WARP'], ['custom', 'Свой сервер']], (v) => set('vpn_preferred', v))),
             h('div.line', {}, button('Проверить адрес', () => send('vpnCheck')), h('span.note', {}, state.vpnStatus)),
             s.vpn_preferred === 'warp'
-              ? [h('p', {}, 'Кнопка VPN сама подключает установленный WARP. Если его ещё нет, установите программу, затем один раз выполните в PowerShell:'),
+              ? h('details', {},
+                h('summary', {}, 'Как установить WARP'),
+                h('p', {}, 'Кнопка VPN сама подключает установленный WARP. Если его ещё нет, установите программу, затем один раз выполните в PowerShell:'),
                 h('p', {}, h('code', {}, 'warp-cli registration new; warp-cli mode proxy; warp-cli connect')),
-                button('Открыть страницу загрузки', () => send('download', { what: 'warp' }))]
+                button('Открыть страницу загрузки', () => send('download', { what: 'warp' })))
               : h('div.line', {}, custom, button('Сохранить', () => set('vpn_custom', custom.value))),
           ];
         })()],
@@ -636,6 +758,7 @@
           flag('bar_all', 'Кнопка «Все закладки» на панели закладок'),
           pick('Стиль окна', 'style', STYLES),
           flag('show_shortcuts', 'Ярлыки на начальной странице'),
+          flag('show_top', 'Часто посещаемые на начальной странице'),
         ]],
         ['Браузер по умолчанию', [
           field('Открывать ссылки из других программ в Qvirq', button('Сделать по умолчанию', () => send('defaultBrowser'))),
@@ -695,16 +818,18 @@
           h('div.line', {}, h('img', { src: 'logo.svg', width: 40, height: 40, alt: '' }), h('span', {}, `Qvirq ${state.version}`)),
           h('p', {}, `Движок Chromium (Microsoft Edge WebView2) ${data.engine || ''}. Обновляется вместе с Windows.`),
           h('h3', {}, 'Новые версии Qvirq'),
-          h('p', {}, 'Репозиторий на GitHub, где выходят выпуски. Пока поле пустое, проверки нет.'),
-          saved('update_repo', 'владелец/название'),
+          flag('check_updates', 'Проверять при запуске', 'Браузер спрашивает GitHub, вышла ли новая версия'),
+          h('p', {}, 'Репозиторий на GitHub, где выходят выпуски. Если поле пустое, берётся официальный.'),
+          saved('update_repo', 'qviqliq/Qvirq'),
           h('div.line', {},
             button('Проверить сейчас', () => send('checkUpdate')),
+            state.update.installable ? h('button.primary', { disabled: state.update.busy, onclick: () => send('installUpdate') }, 'Скачать и установить') : null,
             state.update.available ? button('Открыть страницу выпуска', () => send('openUpdate')) : null,
             h('span.note', {}, state.update.status)),
         ]],
       ];
       const sections = [...basic, ...advanced];
-      const titles = sections.map(([title]) => h('h2', {}, title));
+      const titles = sections.map(([title], i) => { const el = h('h2', {}, title); el.dataset.index = i; return el; });
       const cards = sections.map(([, rows]) => h('div.card', {}, rows));
       // Поиск по настройкам прячет разделы, в которых нет нужного слова.
       const find = () => {
@@ -714,13 +839,14 @@
           titles[i].hidden = cards[i].hidden = !hit;
         });
       };
-      const nav = (label, index, sub) => h(sub ? 'button.sub' : 'button', {
+      const nav = (label, index, sub) => { const el = h(sub ? 'button.sub' : 'button', {
         onclick: (e) => {
           e.currentTarget.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget));
           titles[index].scrollIntoView({ behavior: 'smooth' });
         },
-      }, label);
+      }, label); el.dataset.section = index; return el; };
       find();
+      queueMicrotask(markSection);
       return h('div.settings', {},
         h('nav', {}, h('strong', {}, 'Настройки'),
           nav('Основные', 0),
@@ -743,7 +869,7 @@
     // Перерисовываем только когда изменилось то, что страница показывает, чтобы не сбивать ввод.
     const key = JSON.stringify([name,
       name === 'settings' && [state.settings, state.update, state.lists, state.vpnStatus, state.counts.passwords, state.extensions],
-      name === 'start' && [state.settings, state.shortcuts, state.counts.bookmarks > 0]]);
+      name === 'start' && [state.settings, state.shortcuts, state.top, state.counts.bookmarks > 0]]);
     if (!force && key === contentKey) return;
     const same = contentKey.startsWith(`["${name}"`);
     if (!same) filter = '';
@@ -757,10 +883,22 @@
     }
     const scroll = same ? $('content').scrollTop : 0;
     const page = name === 'start' ? startPage() : pages[name]?.();
+    $('content').onscroll = name === 'settings' ? markSection : null;
     $('content').replaceChildren(page || '');
     $('content').scrollTop = scroll;
   }
   const rerender = () => renderContent(true);
+
+  /** В меню настроек отмечен раздел, который сейчас наверху. */
+  function markSection() {
+    const top = $('content').getBoundingClientRect().top + 120;
+    const titles = [...document.querySelectorAll('.settings .body h2')].filter((t) => !t.hidden);
+    const current = titles.filter((t) => t.getBoundingClientRect().top <= top).pop() || titles[0];
+    if (!current) return;
+    const buttons = [...document.querySelectorAll('.settings nav button')];
+    const match = buttons.filter((b) => b.dataset.section !== undefined && Number(b.dataset.section) <= Number(current.dataset.index)).pop();
+    buttons.forEach((b) => b.classList.toggle('on', b === match));
+  }
 
   function go(input) {
     clearSuggestions();
@@ -817,6 +955,7 @@
 
   window.App = {
     searchTabs,
+    shot: showShot,
     state(s) {
       state = s;
       applyLook(s.settings);
@@ -826,6 +965,7 @@
       renderBookmarksBar();
       renderPanel();
       renderContent(false);
+      Glass.refresh();
     },
     data(d) {
       if (d.suggestions) {
@@ -864,6 +1004,7 @@
 
   $('new-tab').onclick = () => send('newTab');
   $('tab-search').onclick = () => App.searchTabs();
+  $('shot').onclick = () => send('shotMenu');
   $('back').onclick = () => send('back');
   $('forward').onclick = () => send('forward');
   $('reload').onclick = () => send('reload');
@@ -934,7 +1075,7 @@
   };
 
   addEventListener('keydown', (e) => {
-    const map = { KeyA: e.shiftKey ? 'search-tabs' : null, KeyJ: 'downloads', KeyB: e.shiftKey ? 'bar' : null, KeyT: e.shiftKey ? 'reopen' : 'new', KeyW: 'close', KeyL: 'address', KeyD: 'bookmark', KeyH: 'history', Tab: e.shiftKey ? 'prev' : 'next' };
+    const map = { KeyS: e.shiftKey ? 'screenshot' : null, KeyA: e.shiftKey ? 'search-tabs' : null, KeyJ: 'downloads', KeyB: e.shiftKey ? 'bar' : null, KeyT: e.shiftKey ? 'reopen' : 'new', KeyW: 'close', KeyL: 'address', KeyD: 'bookmark', KeyH: 'history', Tab: e.shiftKey ? 'prev' : 'next' };
     let name = e.ctrlKey && (map[e.code] || (/^Digit[1-9]$/.test(e.code) && 't' + e.code.slice(5)));
     if (name) { e.preventDefault(); send('key', { name }); }
     if (e.key === 'F5') { e.preventDefault(); send('reload'); }

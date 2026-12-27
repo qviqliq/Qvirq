@@ -134,3 +134,28 @@ pub fn mute(view: &WebView, on: bool) {
         }
     }
 }
+
+/// Стекло, сквозь которое виден рабочий стол: размытие даёт Windows, интерфейс становится прозрачным.
+pub fn glass(ui: &WebView, window: isize, on: bool, dark: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
+        DwmSetWindowAttribute,
+    };
+    use windows::Win32::UI::Controls::MARGINS;
+
+    let window = HWND(window as *mut _);
+    let edge = if on { -1 } else { 0 };
+    let margins = MARGINS { cxLeftWidth: edge, cxRightWidth: edge, cyTopHeight: edge, cyBottomHeight: edge };
+    let kind = if on { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE };
+    let dark = i32::from(dark);
+    unsafe {
+        let _ = DwmExtendFrameIntoClientArea(window, &margins);
+        let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
+        let _ = DwmSetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, (&raw const kind).cast(), 4);
+        if let Ok(controller) = ui.controller().cast::<ICoreWebView2Controller2>() {
+            let alpha = if on { 0 } else { 255 };
+            let _ = controller.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: alpha, R: 0, G: 0, B: 0 });
+        }
+    }
+}

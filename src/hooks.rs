@@ -64,6 +64,7 @@ pub fn shortcut(key: u32, ctrl: bool, shift: bool) -> Option<&'static str> {
         (b'H', false) => "history",
         (b'J', false) => "downloads",
         (b'A', true) => "search-tabs",
+        (b'S', true) => "screenshot",
         (b'B', true) => "bar",
         (9, false) => "next",
         (9, true) => "prev",
