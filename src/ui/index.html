@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Qvirq</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4.5M9.5 5l-5 5 5 5"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 20 20"><path d="M4 10h11.500M10.500 5l5 5-5 5"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 20 20"><path d="M15.5 8A6 6 0 1 0 16 10M15.8 3.800V8.2h-4.4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 20 20"><path d="m5.5 5.5 9 9M14.5 5.500l-9 9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.500 10h11"/></symbol>
+    <symbol id="i-star" viewBox="0 0 20 20"><path d="m10 3 2.100 4.500 4.900.6-3.600 3.4.9 4.900L10 14l-4.300 2.400.9-4.900L3 8.1l4.900-.6z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 20 20"><path d="M10 2.800 16 5v4.500c0 3.800-2.400 6.400-6 7.700-3.600-1.3-6-3.9-6-7.700V5z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 20 20"><path d="m3.500 9 6.500-5.500L16.500 9M5 8v8.500h10V8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 20 20"><path d="M10 3.500v9M6 9l4 4 4-4M4 16.500h12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 20 20"><path d="M10 4.5v.01M10 10v.01M10 15.500v.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 20 20"><path d="M3.500 3.500h5v5h-5zM11.500 3.500h5v5h-5zM3.500 11.500h5v5h-5zM11.500 11.500h5v5h-5z"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 20 20"><path d="m4 16 .8-3.500L13.500 3.800l2.7 2.7-8.700 8.700z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.500"/><path d="M10 6.500V10l2.500 1.500"/></symbol>
+    <symbol id="i-key" viewBox="0 0 20 20"><circle cx="7" cy="13" r="3.500"/><path d="m9.500 10.500 6.500-6.500M13.500 6.500l2 2"/></symbol>
+    <symbol id="i-import" viewBox="0 0 20 20"><path d="M8 4.500H4.500v11H8M9 10h8M13.500 6.500 17 10l-3.500 3.500"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 20 20"><path d="M3.500 6h7M14 6h2.500M3.500 14H6M9.500 14h7"/><circle cx="12.300" cy="6" r="1.800"/><circle cx="7.700" cy="14" r="1.800"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.500"/><path d="M10 2.500v2.200M10 15.300v2.200M17.500 10h-2.200M4.700 10H2.500M15.300 4.700l-1.600 1.600M6.300 13.700l-1.600 1.600M15.300 15.300l-1.600-1.600M6.300 6.300 4.700 4.700"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 20 20"><path d="M8 4.500a1.800 1.800 0 0 1 3.600 0V6H15v3.500h-.5a1.900 1.900 0 0 0 0 3.800h.5V17H11v-.8a1.800 1.800 0 0 0-3.600 0v.8H4v-4h1a1.800 1.800 0 0 0 0-3.600H4V6h4z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 20 20"><path d="M4 7.500h3l4-3.500v12l-4-3.500H4zM13.500 7.500a3.500 3.500 0 0 1 0 5M15.500 5.500a6.500 6.500 0 0 1 0 9"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 20 20"><path d="M4 7.500h3l4-3.500v12l-4-3.500H4zM13.500 8l4 4M17.500 8l-4 4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.500 3.500"/></symbol>
+    <symbol id="i-min" viewBox="0 0 20 20"><path d="M5 10.500h10"/></symbol>
+    <symbol id="i-max" viewBox="0 0 20 20"><path d="M5.500 5.500h9v9h-9z"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 20 20"><path d="M5 7.500h7.500V15H5zM7.500 7.500V5H15v7.500h-2.500"/></symbol>
+  </svg>
+
+  <nav id="side" aria-label="Боковая панель">
+    <button id="menu" title="Меню" aria-label="Меню"><img src="logo.svg" alt=""></button>
+    <button data-side="page" title="Начальная страница"><svg><use href="#i-grid"/></svg></button>
+    <button data-side="bookmarks" title="Закладки"><svg><use href="#i-star"/></svg></button>
+    <button data-side="history" title="История (Ctrl+H)"><svg><use href="#i-history"/></svg></button>
+    <button id="side-extensions" title="Расширения"><svg><use href="#i-puzzle"/></svg></button>
+  </nav>
+
+  <div id="strip">
+    <ul id="tabs" aria-label="Вкладки"></ul>
+    <button class="icon" id="new-tab" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка"><svg><use href="#i-plus"/></svg></button>
+    <div id="drag"></div>
+    <button class="icon" id="tab-search" title="Поиск по вкладкам (Ctrl+Shift+A)" aria-label="Поиск по вкладкам"><svg><use href="#i-search"/></svg></button>
+    <div id="caption">
+      <button data-window="minimize" aria-label="Свернуть"><svg><use href="#i-min"/></svg></button>
+      <button data-window="maximize" aria-label="Развернуть"><svg><use href="#i-max"/></svg></button>
+      <button data-window="close" aria-label="Закрыть"><svg><use href="#i-stop"/></svg></button>
+    </div>
+  </div>
+
+  <header id="toolbar">
+    <button class="icon" id="back" title="Назад (Alt+←)" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+    <button class="icon" id="forward" title="Вперёд (Alt+→)" aria-label="Вперёд"><svg><use href="#i-forward"/></svg></button>
+    <button class="icon" id="reload" title="Обновить (F5)" aria-label="Обновить"><svg><use href="#i-reload"/></svg></button>
+    <button class="icon" id="home" title="Домой" aria-label="Домой"><svg><use href="#i-home"/></svg></button>
+    <form id="address-form" autocomplete="off">
+      <button type="button" id="vpn" aria-pressed="false">VPN</button>
+      <svg class="lead"><use href="#i-search"/></svg>
+      <input id="address" spellcheck="false" aria-label="Адрес или поиск">
+      <button type="button" id="install" hidden>Установить расширение</button>
+      <button type="button" class="icon" id="star" title="В закладки (Ctrl+D)" aria-label="В закладки"><svg><use href="#i-star"/></svg></button>
+    </form>
+    <div id="ext" aria-label="Расширения"></div>
+    <button id="shield" title="Защита на этой странице"><svg><use href="#i-shield"/></svg><span id="shield-count">0</span></button>
+    <button class="icon" id="downloads" title="Загрузки (Ctrl+J)" aria-label="Загрузки"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/><circle cx="18" cy="18" r="16" pathLength="100"/></svg><svg><use href="#i-download"/></svg></button>
+    <button class="icon" id="easy" title="Настройки" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <nav id="bar" aria-label="Панель закладок"></nav>
+
+  <div id="prompt" hidden>
+    <span id="prompt-text"></span>
+    <button class="primary" data-save="1">Сохранить</button>
+    <button data-save="0">Не сейчас</button>
+  </div>
+
+  <main id="content"></main>
+  <aside id="panel" hidden></aside>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="edges">
+    <i data-edge="n"></i><i data-edge="s"></i><i data-edge="w"></i><i data-edge="e"></i>
+    <i data-edge="nw"></i><i data-edge="ne"></i><i data-edge="sw"></i><i data-edge="se"></i>
+  </div>
+  <script src="sound.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
