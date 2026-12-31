@@ -41,9 +41,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .tab span:not(.favicon) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tab .close { width: 24px; height: 24px; margin-right: 6px; display: grid; place-items: center; flex: none; border-radius: 11px; }
 .tab .close svg { width: 12px; height: 12px; }
-.tab:not(.active):not(:hover) .close { visibility: hidden; }
+.tab:not(.active):not(:hover) .close:not(:focus-visible) { opacity: 0; }
 .favicon { width: 16px; height: 16px; flex: none; border-radius: 3px; }
-span.favicon { display: grid; place-items: center; background: var(--line); font-size: 10px; font-weight: 700; }
+span.favicon { display: grid; place-items: center; background: var(--line); font-size: 12px; font-weight: 700; }
 span.favicon.loading { background: none; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { span.favicon.loading { animation: none; } }
@@ -108,10 +108,10 @@ code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; user-
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, 196px); justify-content: center; gap: 22px; width: 100%; max-width: 1286px; }
 .tile { position: relative; height: 120px; }
 .face { --card: 260; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 12px; border-radius: 6px; color: #fff;
-  background: linear-gradient(160deg, oklch(.66 .14 var(--card)), oklch(.50 .16 var(--card)));
+  background: linear-gradient(160deg, oklch(.58 .14 var(--card)), oklch(.46 .16 var(--card)));
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
   transition: filter .12s, transform .12s; }
-.face:hover:not(:disabled) { background: linear-gradient(160deg, oklch(.71 .14 var(--card)), oklch(.55 .16 var(--card))); }
+.face:hover:not(:disabled) { background: linear-gradient(160deg, oklch(.59 .15 var(--card)), oklch(.46 .17 var(--card))); }
 .face:active { transform: scale(.98); }
 .face:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
 .face.white, .face.white:hover:not(:disabled) { background: #fff; color: #15121a; }
@@ -123,10 +123,10 @@ code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; user-
 .face.add, .face.add:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
 .face.add:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .face.add svg { width: 30px; height: 30px; stroke-width: 1; }
-.tile > .edit { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; visibility: hidden; border-radius: 13px; background: #000a; color: #fff; }
+.tile > .edit { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; opacity: 0; border-radius: 13px; background: #000a; color: #fff; }
 .tile > .edit:hover:not(:disabled) { background: #000d; }
 .tile > .edit svg { width: 13px; height: 13px; pointer-events: none; }
-.tile:hover > .edit, .edit:focus-visible { visibility: visible; }
+.tile:hover > .edit, .edit:focus-visible { opacity: 1; }
 .colors { display: flex; gap: 6px; flex-wrap: wrap; }
 .dot { --card: 260; width: 28px; height: 28px; border-radius: 14px; border: 2px solid var(--line); background: oklch(.58 .15 var(--card)); font-size: 12px; font-weight: 600; }
 .dot:first-child, .dot:first-child:hover { background: var(--field); }
@@ -163,7 +163,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .segment button { flex: 1; height: 28px; }
 .segment button.on, .segment button.on:hover { background: var(--accent); color: var(--on-accent); }
 .walls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.wall { height: 58px; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; font-size: 11px; }
+.wall { height: 58px; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; font-size: 12px; }
 .wall > span { position: absolute; inset: 0; background-size: 200% 200%; }
 .wall > b { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bar) 82%, transparent); font-weight: 400; }
 .wall.on { border-color: var(--accent); }
@@ -205,7 +205,7 @@ body:not(.sidebar) #strip { left: 44px; }
 .tab:not(.active)::after { content: ""; position: absolute; right: 0; top: 11px; bottom: 7px; width: 1px; background: var(--line); }
 .tab.active { box-shadow: inset 0 2px 0 var(--accent); }
 #address-form { border-radius: 8px; }
-#vpn { height: 26px; margin: 0 0 0 4px; padding: 0 9px; border-radius: 5px; font-size: 11px; flex: none; }
+#vpn { height: 26px; margin: 0 0 0 4px; padding: 0 9px; border-radius: 5px; font-size: 12px; flex: none; }
 #star { border-radius: 6px; }
 
 /* Страница настроек: меню слева, поиск сверху, разделы карточками */
@@ -302,7 +302,7 @@ body.bubble { background: var(--bar); }
 .bubble ul { list-style: none; overflow-y: auto; min-height: 0; max-height: 336px; }
 .bubble li { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 14px; animation: row-in .28s ease-out both; }
 .bubble li:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.bubble .kind { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--field); font-size: 10px; font-weight: 700; }
+.bubble .kind { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--field); font-size: 12px; font-weight: 700; }
 .bubble li.finished .kind { background: var(--accent); color: var(--on-accent); animation: pop .45s cubic-bezier(.3, 1.6, .5, 1); }
 .bubble li.finished .kind path { stroke-width: 2.4; stroke-dasharray: 20; animation: draw .5s .1s ease-out both; }
 .bubble .about { flex: 1; min-width: 0; }
@@ -435,3 +435,18 @@ body.glass #address-form, body.glass #address-form:focus-within { background: co
 .news li button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; height: 100%; padding: 10px 6px; text-align: left; border-radius: 6px; }
 .news li span { line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .news li small { color: var(--quiet); }
+
+/* Доступность: читаемый мелкий текст, заметные границы и узкие вкладки */
+:root { --edge: light-dark(oklch(.60 calc(.04 * var(--k)) var(--h)), oklch(.69 calc(.045 * var(--k)) var(--h))); }
+small { font-size: 12px; }
+.search, .text, select, .finder { border-color: var(--edge); }
+:is(.card, #panel) .check input:not(:checked) { box-shadow: inset 0 0 0 1px var(--edge); }
+:is(.card, #panel) .check input:not(:checked)::after { background: var(--edge); }
+/* Белая и чёрная карточки не сливаются с фоном. Тень повторяет срезанный уголок. */
+.tile:has(.face.white, .face.black) { filter: drop-shadow(0 0 1px light-dark(#0009, #fff7)); }
+/* На тесной вкладке остаётся значок: обрывок в одну букву ничего не говорит. */
+.tab { container-type: inline-size; }
+@container (max-width: 110px) {
+  .tab .pick > span:not(.favicon) { display: none; }
+}
+.plain { white-space: nowrap; flex: none; }

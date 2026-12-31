@@ -65,6 +65,13 @@
     closeMenu();
     const menu = h('div.context', { role: 'menu' }, items.map(([label, run]) =>
       h('button', { role: 'menuitem', onclick: () => { closeMenu(); run(); } }, label)));
+    menu.onkeydown = (key) => {
+      const all = [...menu.children], at = all.indexOf(document.activeElement);
+      const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[key.key];
+      if (next === undefined) return;
+      key.preventDefault();
+      all[(next + all.length) % all.length].focus();
+    };
     document.body.append(menu);
     menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 8) + 'px';
     menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 8) + 'px';
@@ -514,6 +521,8 @@
         ['Открыть в новой вкладке', () => send('newTab', { url: b.url })],
         ['Открыть в фоновой вкладке', () => behind(b.url)],
         ['Копировать адрес', () => navigator.clipboard.writeText(b.url).then(() => App.toast('Адрес скопирован'))],
+        ...(index > 0 ? [['Переместить влево', () => send('moveShortcut', { from: index, to: index - 1 })]] : []),
+        ...(index < state.shortcuts.length - 1 ? [['Переместить вправо', () => send('moveShortcut', { from: index, to: index + 1 })]] : []),
         ['Изменить', () => editShortcut(index)],
         ['Удалить', () => send('removeShortcut', { index })],
       ]),
@@ -649,7 +658,7 @@
       if (!found.length) list.append(h('p', {}, items.length ? 'Ничего не найдено.' : empty));
     };
     fill();
-    return sheet(title, h('input.search', { placeholder: 'Поиск', value: filter, oninput: (e) => { filter = e.target.value; fill(); } }), list);
+    return sheet(title, h('input.search', { placeholder: 'Поиск', ariaLabel: title + ': поиск', value: filter, oninput: (e) => { filter = e.target.value; fill(); } }), list);
   }
 
   const linkRow = (item, sub, ...actions) => h('li.row', {},
@@ -809,14 +818,14 @@
       const flag = (key, label, hint) => toggle(s[key], label, hint, (v) => set(key, v));
       const button = (label, onclick) => h('button.plain', { onclick }, label);
       const saved = (key, placeholder) => {
-        const input = h('input.text', { value: s[key], placeholder, spellcheck: false, style: 'flex:1' });
+        const input = h('input.text', { value: s[key], placeholder, ariaLabel: key === 'home_page' ? 'Домашняя страница' : placeholder, spellcheck: false, style: 'flex:1' });
         return h('div.line', {}, input, button('Сохранить', () => set(key, input.value)));
       };
       const clear = { history: true, cookies: false, cache: true };
       const ask = [['ask', 'Спрашивать'], ['allow', 'Разрешать'], ['block', 'Запрещать']];
       const restart = 'Вступит в силу после перезапуска браузера';
 
-      const source = h('input.text', { placeholder: 'Ссылка из Chrome Web Store', spellcheck: false, style: 'flex:1' });
+      const source = h('input.text', { placeholder: 'Ссылка из Chrome Web Store', ariaLabel: 'Ссылка из Chrome Web Store', spellcheck: false, style: 'flex:1' });
       const extensions = ['Расширения', [
         h('p', {}, 'Откройте расширение в Chrome Web Store и нажмите «Установить расширение» в адресной строке, или вставьте ссылку сюда. Значки включённых расширений появляются в панели. Работают не все расширения.'),
         h('div.line', {}, source, button('Установить', () => send('extensionInstall', { source: source.value }))),
@@ -848,7 +857,7 @@
             h('div.main', {}, site), h('button', { onclick: () => set('remove_allowed', site) }, 'Вернуть защиту')))),
         ]],
         ['VPN', (() => {
-          const custom = h('input.text', { value: s.vpn_custom, placeholder: 'socks5://логин:пароль@сервер:порт', spellcheck: false, style: 'flex:1' });
+          const custom = h('input.text', { value: s.vpn_custom, ariaLabel: 'Адрес своего прокси', placeholder: 'socks5://логин:пароль@сервер:порт', spellcheck: false, style: 'flex:1' });
           return [
             h('p', {}, 'Кнопка VPN направляет трафик браузера через выбранный сервер. Если он недоступен, страницы не открываются: напрямую ничего не уходит.'),
             field('Через что подключаться', options(s.vpn_preferred, [['warp', 'Cloudflare WARP'], ['custom', 'Свой сервер']], (v) => set('vpn_preferred', v))),
@@ -967,7 +976,7 @@
           nav('Расширенные', basic.length),
           advanced.map(([title], i) => nav(title, basic.length + i, true))),
         h('div.body', {},
-          h('input.search', { placeholder: 'Поиск в настройках', value: filter, oninput: (e) => { filter = e.target.value; find(); } }),
+          h('input.search', { placeholder: 'Поиск в настройках', ariaLabel: 'Поиск в настройках', value: filter, oninput: (e) => { filter = e.target.value; find(); } }),
           sections.map((_, i) => [titles[i], cards[i]])));
     },
   };
@@ -1202,6 +1211,10 @@
     if (e.key === 'F11') { e.preventDefault(); send('key', { name: 'fullscreen' }); }
   });
   addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+
+  // Всплывающее окно называется для программ чтения с экрана своим заголовком.
+  new MutationObserver(() => $('dialog').setAttribute('aria-label', $('dialog').querySelector('h2')?.textContent || 'Диалог'))
+    .observe($('dialog'), { childList: true, subtree: true });
 
   send('ready');
 })();

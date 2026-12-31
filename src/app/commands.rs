@@ -93,6 +93,9 @@ impl App {
             "Закрыть",
             "Закрыть остальные, кроме закреплённых",
             "Открыть закрытую вкладку",
+            "",
+            "Переместить влево",
+            "Переместить вправо",
         ];
         match menu::popup(self.window.hwnd() as isize, &items) {
             Some(0) => self.pin(id),
@@ -128,6 +131,8 @@ impl App {
                 }
             }
             Some(8) => self.shortcut("reopen"),
+            Some(10) => self.command(Command::Move { id, to: i.saturating_sub(1) }),
+            Some(11) => self.command(Command::Move { id, to: i + 1 }),
             _ => {}
         }
     }
