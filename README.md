@@ -8,6 +8,7 @@ A Windows browser written in Rust. Pages are rendered by the Microsoft Edge WebV
 - ad and tracker blocking;
 - VPN through Cloudflare WARP (WARP is installed separately);
 - themes, wallpapers (including video), and a start page with shortcuts, search and most visited sites;
+- start page options: tile titles, larger tiles, suggestions and an optional news feed (Google News);
 - "liquid glass" theme with adjustable frost, tint, refraction and saturation;
 - page screenshots: visible part, selected area or the whole page (Ctrl+Shift+S);
 - updates from settings: the installer is downloaded from this repository's releases and verified with SHA-256;

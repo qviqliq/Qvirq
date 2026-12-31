@@ -61,6 +61,11 @@ pub struct Settings {
     pub home_button: bool,
     pub home_page: String,
     pub show_shortcuts: bool,
+    /// Названия на ярлыках и увеличенные ярлыки.
+    pub tile_titles: bool,
+    pub big_tiles: bool,
+    /// Лента новостей на начальной странице. Выключена, пока не попросят: это запросы наружу.
+    pub news: bool,
     pub shortcuts: Vec<Shortcut>,
 
     /// "restore" | "newtab" | "home"
@@ -135,6 +140,9 @@ impl Default for Settings {
             home_button: false,
             home_page: String::new(),
             show_shortcuts: true,
+            tile_titles: true,
+            big_tiles: false,
+            news: false,
             shortcuts: Vec::new(),
             startup: "restore".into(),
             zoom: 100,

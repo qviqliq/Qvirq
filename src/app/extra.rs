@@ -94,6 +94,31 @@ impl App {
         self.toast(&format!("Восстановлено: паролей {logins}, закладок {bookmarks}"));
     }
 
+    /// Запрашивает ленту, когда её видно и прежняя старше получаса. `asked` — по кнопке.
+    pub fn refresh_news(&mut self, asked: bool) {
+        let shown = self.view == "page" && self.tabs.iter().any(|t| t.id == self.active && t.url.is_empty());
+        let fresh = self.news_at.is_some_and(|t| t.elapsed() < Duration::from_secs(30 * 60));
+        if !self.settings.news || self.news_loading || !asked && (!shown || fresh) {
+            return;
+        }
+        self.news_loading = true;
+        let (agent, events) = (blocker::agent(self.proxy.port), self.events.clone());
+        std::thread::spawn(move || {
+            let found = agent.map_err(|e| e.to_string()).and_then(|a| news::fetch(&a));
+            let _ = events.send_event(Event::News(found));
+        });
+    }
+
+    pub fn news_loaded(&mut self, found: Result<Vec<news::Item>, String>) {
+        self.news_loading = false;
+        self.news_at = Some(Instant::now());
+        match found {
+            Ok(items) => (self.news, self.news_error) = (items, String::new()),
+            Err(e) => self.news_error = e,
+        }
+        self.dirty = true;
+    }
+
     pub fn check_update(&mut self, asked: bool) {
         if !asked && !self.settings.check_updates {
             return;

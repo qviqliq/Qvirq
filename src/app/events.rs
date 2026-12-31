@@ -29,6 +29,7 @@ impl App {
             self.bar_was = !self.bar_was;
             self.layout();
         }
+        self.refresh_news(false);
         self.push_state();
         self.save_session();
     }
@@ -94,6 +95,7 @@ impl App {
                     }
                 }
                 Event::Shortcut(name) => self.shortcut(name),
+                Event::News(found) => self.news_loaded(found),
                 Event::Lists(status) => {
                     self.lists_status = status;
                     self.dirty = true;

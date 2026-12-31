@@ -130,6 +130,7 @@ impl App {
             ext_closed: (String::new(), Instant::now()),
             ext_opened: Instant::now(),
             update_status: String::new(),
+            news: Vec::new(), news_error: String::new(), news_at: None, news_loading: false,
             release: None,
             updating: false,
             run_after_quit: None,

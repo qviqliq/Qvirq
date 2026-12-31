@@ -13,7 +13,7 @@ mod win;
 use app::{App, icon};
 use event::{Event, TabEvent};
 use data::{auth, backup, import, store};
-use net::{blocker, proxy, update, warp};
+use net::{blocker, news, proxy, update, warp};
 use store::Store;
 use tao::{dpi::LogicalSize, event_loop::EventLoopBuilder, window::WindowBuilder};
 use tao::platform::windows::WindowBuilderExtWindows;

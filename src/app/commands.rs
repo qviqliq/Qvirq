@@ -57,6 +57,7 @@ pub(super) enum Command {
     BackupExport { password: String },
     BackupImport { password: String },
     CheckUpdate,
+    RefreshNews,
     OpenUpdate,
     InstallUpdate,
     ShotMenu,
@@ -524,6 +525,11 @@ impl App {
             Command::BackupExport { password } => self.protected(Protected::Export { password }),
             Command::BackupImport { password } => self.restore(&password),
             Command::CheckUpdate => self.check_update(true),
+            Command::RefreshNews => {
+                self.news_error.clear();
+                self.refresh_news(true);
+                self.dirty = true;
+            }
             Command::OpenUpdate => {
                 if let Some(page) = self.release.as_ref().map(|r| r.page.clone()) {
                     self.open(page);

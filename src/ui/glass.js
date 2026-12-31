@@ -1,7 +1,7 @@
 // Преломление у краёв стекла. Для каждого размера панели строится своя карта смещения:
 // в середине она нейтральная, у края тянет картинку из глубины, как выпуклая кромка линзы.
 const Glass = (() => {
-  const PARTS = '#toolbar, #bar, #side, #panel, .finder, .top button, dialog[open]';
+  const PARTS = '#toolbar, #bar, #side, #panel, .finder, .top .site, .news, dialog[open]';
   const NS = 'http://www.w3.org/2000/svg';
   const made = new Map(); // ключ размера -> номер фильтра
   let strength = 0, watcher = null, queued = false;

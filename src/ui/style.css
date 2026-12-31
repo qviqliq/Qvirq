@@ -355,8 +355,8 @@ input[type=range] { min-height: 24px; }
 .finder:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
 .finder input { flex: 1; min-width: 0; height: 50px; background: none; border: 0; outline: 0; font-size: 16px; color: var(--ink); user-select: text; }
 .top { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 900px; }
-.top button { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; padding: 12px 6px; border-radius: 10px; background: color-mix(in srgb, var(--bar) 80%, transparent); }
-.top span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+.top .site { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; padding: 12px 6px; border-radius: 10px; background: color-mix(in srgb, var(--bar) 80%, transparent); }
+.top .site span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .top .favicon { width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
 .card details { padding: 10px 0; }
 .card summary { min-height: 28px; cursor: default; }
@@ -383,12 +383,12 @@ body.glass #toolbar, body.glass #bar, body.glass #side, body.glass #panel, body.
   backdrop-filter: blur(var(--frost)) saturate(var(--saturate)) var(--lens,);
 }
 body.glass #strip { background: color-mix(in srgb, var(--frame) var(--tint), transparent); backdrop-filter: blur(var(--frost)) saturate(var(--saturate)); }
-body.glass .card, body.glass .finder, body.glass dialog, body.glass .top button, body.glass .face.add, body.glass .report {
+body.glass .card, body.glass .finder, body.glass dialog, body.glass .top .site, body.glass .news, body.glass .face.add, body.glass .report {
   background: color-mix(in srgb, var(--bar) var(--surface), transparent);
   backdrop-filter: blur(var(--frost)) saturate(var(--saturate)) var(--lens,);
 }
 /* Блик по краю, как у настоящего стекла */
-body.glass .card, body.glass .finder, body.glass dialog, body.glass .top button, body.glass #panel {
+body.glass .card, body.glass .finder, body.glass dialog, body.glass .top .site, body.glass .news, body.glass #panel {
   border-color: color-mix(in srgb, #fff 22%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
 }
@@ -413,3 +413,25 @@ body.glass #address-form, body.glass #address-form:focus-within { background: co
 /* Две вкладки разделённого экрана помечены общей чертой снизу. */
 .tab.split { box-shadow: inset 0 -2px 0 var(--accent); }
 .tab.active.split { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+
+/* Ярлыки без названий, увеличенные ярлыки, подсказки и новости */
+.face.bare > span.favicon { display: grid; }
+.face.bare img.favicon { width: 40px; height: 40px; }
+.face .letter { font-size: 40px; }
+.start.big .tiles { grid-template-columns: repeat(auto-fit, 256px); max-width: 1378px; }
+.start.big .tile { height: 156px; }
+.start.big .face.bare img.favicon { width: 52px; height: 52px; }
+.start.big .face .letter { font-size: 52px; }
+.hint { position: relative; }
+.hint .keep { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border-radius: 12px; background: var(--field); opacity: 0; }
+.hint:hover .keep, .hint .keep:focus-visible { opacity: 1; }
+.hint .keep svg { width: 14px; height: 14px; }
+.news { width: 100%; max-width: 900px; padding: 14px 18px; background: color-mix(in srgb, var(--bar) 88%, transparent); border: 1px solid var(--line); border-radius: 12px; }
+.news header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.news h2 { margin: 0; font-size: 16px; }
+.news p { color: var(--quiet); margin: 10px 0 0; }
+.news ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); column-gap: 24px; }
+.news li { border-top: 1px solid var(--line); }
+.news li button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; height: 100%; padding: 10px 6px; text-align: left; border-radius: 6px; }
+.news li span { line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.news li small { color: var(--quiet); }

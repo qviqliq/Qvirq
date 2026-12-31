@@ -1,6 +1,6 @@
 //! Что движок и фоновые потоки сообщают приложению.
 
-use crate::{blocker, extensions, import, update};
+use crate::{blocker, extensions, import, news, update};
 
 pub enum Event {
     ExtensionBlur,
@@ -8,6 +8,7 @@ pub enum Event {
     ExtensionMeasure,
     ExtensionSize(f64, f64),
     Update(Result<Option<update::Release>, String>),
+    News(Result<Vec<news::Item>, String>),
     Downloaded(Result<std::path::PathBuf, String>),
     Shot(ShotKind, Option<String>),
     Verified(Protected, bool),

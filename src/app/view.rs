@@ -194,6 +194,7 @@ impl App {
             "barShown": self.bar_shown(),
             "top": if self.view == "page" && url.is_empty() && self.settings.show_top { self.top_sites() } else { Vec::new() },
             "downloads": self.download_summary(),
+            "news": if self.settings.news { json!({ "items": self.news, "error": self.news_error, "loading": self.news_loading }) } else { Value::Null },
             "blockedCount": blocked.iter().map(|b| b.1.0).sum::<u32>(),
             "blocked": blocked.iter().take(60).map(|(host, (n, kind))| json!({
                 "host": host, "count": n, "tracker": *kind == blocker::Kind::Tracker

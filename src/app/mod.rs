@@ -29,7 +29,7 @@ use tao::platform::windows::IconExtWindows;
 use wry::{NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 
 use store::{Bookmark, HISTORY_LIMIT, Login, SavedTab, Session, Settings, Shortcut, Store, Visit};
-use crate::{auth, backup, blocker, downloads, engine, errlog, extensions, game, hooks, import, menu, proxy, single, sounds, store, system, update, warp};
+use crate::{auth, backup, blocker, downloads, engine, errlog, extensions, game, hooks, import, menu, news, proxy, single, sounds, store, system, update, warp};
 use crate::event::{Event, Protected, TabEvent};
 
 const TABS: f64 = 40.0;
@@ -148,6 +148,11 @@ pub(crate) struct App {
     ext_closed: (String, Instant),
     ext_opened: Instant,
     update_status: String,
+    /// Лента начальной страницы: что получено, чем закончилась загрузка и когда она была.
+    news: Vec<news::Item>,
+    news_error: String,
+    news_at: Option<Instant>,
+    news_loading: bool,
     release: Option<update::Release>,
     updating: bool,
     run_after_quit: Option<std::path::PathBuf>,

@@ -370,6 +370,10 @@
           : h('img', { src: `picture?${index}&${encodeURIComponent(s.wallpaper_dir)}`, alt: '', loading: 'lazy' }))))) : null),
       h('h2', {}, 'Что показывать'),
       toggle(s.show_shortcuts, 'Ярлыки на начальной странице', null, (v) => set('show_shortcuts', v)),
+      toggle(s.tile_titles, 'Названия на ярлыках', null, (v) => set('tile_titles', v)),
+      toggle(s.big_tiles, 'Увеличенные ярлыки', null, (v) => set('big_tiles', v)),
+      toggle(s.show_top, 'Подсказки под ярлыками', null, (v) => set('show_top', v)),
+      toggle(s.news, 'Новости', 'Заголовки из Google Новостей', (v) => set('news', v)),
       toggle(s.bookmarks_bar, 'Панель закладок', 'Ctrl+Shift+B', (v) => set('bookmarks_bar', v)),
       toggle(s.home_button, 'Кнопка «Домой»', null, (v) => set('home_button', v)),
       toggle(s.sidebar, 'Боковая панель', null, (v) => set('sidebar', v)),
@@ -498,9 +502,11 @@
   function card(b, index) {
     // Длинные заголовки страниц из закладок на карточке не читаются — вместо них адрес.
     const name = b.title.length > 18 ? host(b.url) : b.title;
-    const size = name.length > 14 ? 16 : name.length > 9 ? 19 : 23;
-    const face = paint(h('button.face', {
+    const titled = state.settings.tile_titles;
+    const size = (name.length > 14 ? 16 : name.length > 9 ? 19 : 23) + (state.settings.big_tiles ? 3 : 0);
+    const face = paint(h(titled ? 'button.face' : 'button.face.bare', {
       title: b.title + '\n' + b.url,
+      ariaLabel: b.title || host(b.url),
       onclick: (e) => (e.ctrlKey ? behind(b.url) : go(b.url)),
       onauxclick: (e) => { if (e.button === 1) behind(b.url); },
       oncontextmenu: (e) => contextMenu(e, [
@@ -513,7 +519,8 @@
       ]),
     },
       b.icon ? mark(b, 'span') : null,
-      h('span.label', { style: `font-size:${size}px` }, name)), b.color, b.url);
+      titled ? h('span.label', { style: `font-size:${size}px` }, name)
+        : b.icon ? null : h('span.label.letter', {}, (b.title || host(b.url)).charAt(0).toUpperCase())), b.color, b.url);
     face.querySelectorAll('img').forEach((i) => { i.draggable = false; });
     return draggable(h('div.tile', {}, face,
       h('button.edit', { ariaLabel: 'Изменить ярлык', title: 'Изменить', onclick: () => editShortcut(index) }, icon('pen'))), index);
@@ -532,11 +539,37 @@
     return finder;
   }
 
-  const topSites = () => h('nav.top', { ariaLabel: 'Часто посещаемые' }, state.top.map((t) => h('button', {
-    title: t.url,
-    onclick: () => go(t.url),
-    onauxclick: (e) => { if (e.button === 1) behind(t.url); },
-  }, mark(t), h('span', {}, t.title))));
+  // Подсказки: часто посещаемые сайты, любой можно одним щелчком сделать ярлыком.
+  const topSites = () => h('nav.top', { ariaLabel: 'Подсказки: часто посещаемые' }, state.top.map((t) => h('div.hint', {},
+    h('button.site', {
+      title: t.url,
+      onclick: () => go(t.url),
+      onauxclick: (e) => { if (e.button === 1) behind(t.url); },
+    }, mark(t), h('span', {}, t.title)),
+    state.settings.show_shortcuts ? h('button.keep', {
+      title: 'Добавить в ярлыки', ariaLabel: `Добавить ${t.title} в ярлыки`,
+      onclick: () => send('addShortcut', { title: '', url: t.url, index: null, color: '' }),
+    }, icon('plus')) : null)));
+
+  function ago(date) {
+    const minutes = Math.round((Date.now() - Date.parse(date)) / 60000);
+    if (!(minutes >= 0)) return '';
+    if (minutes < 60) return `${minutes} мин назад`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)} ч назад`;
+    return `${Math.floor(minutes / 1440)} дн назад`;
+  }
+
+  function newsFeed({ items, error, loading }) {
+    return h('section.news', { ariaLabel: 'Новости' },
+      h('header', {}, h('h2', {}, 'Новости'),
+        h('button.plain', { disabled: loading, onclick: () => send('refreshNews') }, loading ? 'Загружаю' : 'Обновить')),
+      error ? h('p', {}, error) : !items.length ? h('p', {}, 'Загружаю ленту.') : null,
+      h('ul', {}, items.map((n) => h('li', {}, h('button', {
+        title: n.title,
+        onclick: (e) => (e.ctrlKey ? behind(n.url) : go(n.url)),
+        onauxclick: (e) => { if (e.button === 1) behind(n.url); },
+      }, h('span', {}, n.title), h('small', {}, [n.source, ago(n.date)].filter(Boolean).join(', ')))))));
+  }
 
   /** Готовый снимок: при выборе области сначала обводим нужное мышью. */
   function showShot({ data: png, mode }) {
@@ -595,11 +628,12 @@
       state.shortcuts.map(card),
       h('div.tile', {}, h('button.face.add', { title: 'Добавить ярлык', ariaLabel: 'Добавить ярлык', onclick: () => editShortcut() }, icon('plus'))));
     // Со стеклом обои лежат под всем окном, а не только под начальной страницей.
-    const page = h(s.glass ? 'div.start' : 'div.start.wp-' + s.wallpaper, {},
+    const page = h((s.glass ? 'div.start' : 'div.start.wp-' + s.wallpaper) + (s.big_tiles ? '.big' : ''), {},
       s.wallpaper === 'live' && !s.glass ? liveWallpaper(s) : null,
       searchBox(s),
       s.show_shortcuts ? tiles : null,
-      state.top.length ? topSites() : null);
+      state.top.length ? topSites() : null,
+      state.news ? newsFeed(state.news) : null);
     if (s.wallpaper === 'custom' && !s.glass) page.style.backgroundImage = wallUrl();
     return page;
   }
@@ -837,7 +871,10 @@
           flag('bar_all', 'Кнопка «Все закладки» на панели закладок'),
           pick('Стиль окна', 'style', STYLES),
           flag('show_shortcuts', 'Ярлыки на начальной странице'),
-          flag('show_top', 'Часто посещаемые на начальной странице'),
+          flag('tile_titles', 'Названия на ярлыках'),
+          flag('big_tiles', 'Увеличенные ярлыки'),
+          flag('show_top', 'Подсказки под ярлыками', 'Часто посещаемые сайты, которые можно добавить в ярлыки'),
+          flag('news', 'Новости на начальной странице', 'Заголовки из Google Новостей'),
         ]],
         ['Браузер по умолчанию', [
           field('Открывать ссылки из других программ в Qvirq', button('Сделать по умолчанию', () => send('defaultBrowser'))),
@@ -946,7 +983,7 @@
     // Перерисовываем только когда изменилось то, что страница показывает, чтобы не сбивать ввод.
     const key = JSON.stringify([name,
       name === 'settings' && [state.settings, state.update, state.lists, state.vpnStatus, state.counts.passwords, state.extensions],
-      name === 'start' && [state.settings, state.shortcuts, state.top, state.counts.bookmarks > 0]]);
+      name === 'start' && [state.settings, state.shortcuts, state.top, state.news, state.counts.bookmarks > 0]]);
     if (!force && key === contentKey) return;
     const same = contentKey.startsWith(`["${name}"`);
     if (!same) filter = '';
