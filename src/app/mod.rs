@@ -41,6 +41,8 @@ const POPUP: f64 = 360.0;
 const SIDE: f64 = 48.0;
 /// Поле по краям окна без рамки, за которое его тянут мышью.
 const EDGE: f64 = 4.0;
+/// Как часто долго открытый браузер спрашивает GitHub о новой версии.
+const UPDATE_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// Адрес вкладки с разделом браузера: настройки, загрузки и так далее.
 const INTERNAL: &str = "qvirq://";
@@ -154,6 +156,7 @@ pub(crate) struct App {
     news_at: Option<Instant>,
     news_loading: bool,
     release: Option<update::Release>,
+    update_at: Instant,
     updating: bool,
     run_after_quit: Option<std::path::PathBuf>,
     /// Показана ли сейчас панель закладок: пустая не занимает место.

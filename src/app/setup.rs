@@ -132,6 +132,7 @@ impl App {
             update_status: String::new(),
             news: Vec::new(), news_error: String::new(), news_at: None, news_loading: false,
             release: None,
+            update_at: Instant::now(),
             updating: false,
             run_after_quit: None,
             bar_was: false,

@@ -944,6 +944,7 @@
         ['О браузере', [
           h('div.line', {}, h('img', { src: 'logo.svg', width: 40, height: 40, alt: '' }),
             h('div', {}, h('div', {}, `Qvirq ${state.version}`), h('small', {}, 'Автор: qviqliq'))),
+          flag('check_updates', 'Автоматически проверять обновления', 'При запуске и каждые 6 часов, по выпускам на GitHub'),
           h('div.line', {},
             button('Проверить обновления', () => send('checkUpdate')),
             state.update.installable ? h('button.primary', { disabled: state.update.busy, onclick: () => send('installUpdate') }, 'Скачать и установить') : null,

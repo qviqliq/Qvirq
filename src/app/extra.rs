@@ -123,6 +123,7 @@ impl App {
         if !asked && !self.settings.check_updates {
             return;
         }
+        self.update_at = Instant::now();
         let (agent, events) = (blocker::agent(self.proxy.port), self.events.clone());
         self.update_status = "Проверяю".into();
         self.dirty = true;
@@ -132,16 +133,35 @@ impl App {
         });
     }
 
+    /// Повторная проверка, пока браузер долго открыт.
+    pub fn check_update_due(&mut self) {
+        #[allow(unused_mut)]
+        let mut every = UPDATE_EVERY;
+        #[cfg(debug_assertions)]
+        if let Some(s) = std::env::var("STRIZH_UPDATE_SECONDS").ok().and_then(|s| s.parse().ok()) {
+            every = Duration::from_secs(s);
+        }
+        if self.update_at.elapsed() >= every && !self.updating {
+            self.check_update(false);
+        }
+    }
+
     pub fn update_checked(&mut self, found: Result<Option<update::Release>, String>) {
-        self.release = None;
         self.update_status = match found {
             Ok(Some(release)) => {
                 let text = format!("Вышла версия {}", release.version);
-                self.toast(&format!("{text}. Установить можно в настройках, раздел «О браузере»"));
+                // Об одной и той же версии напоминать один раз.
+                if self.release.as_ref().map_or(true, |r| r.version != release.version) {
+                    self.toast(&format!("{text}. Установить можно в настройках, раздел «О браузере»"));
+                }
                 self.release = Some(release);
                 text
             }
-            Ok(None) => "У вас последняя версия".into(),
+            Ok(None) => {
+                self.release = None;
+                "У вас последняя версия".into()
+            }
+            // Без сети найденная раньше версия остаётся доступной.
             Err(e) => e,
         };
         self.dirty = true;

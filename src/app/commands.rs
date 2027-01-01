@@ -402,6 +402,10 @@ impl App {
                     return;
                 }
                 self.save_settings();
+                // Включили автопроверку — проверить сразу, а не через несколько часов.
+                if key == "check_updates" {
+                    self.check_update(false);
+                }
                 // Новую громкость сразу слышно.
                 if preview {
                     self.tab_sound(sounds::Tab::Open);

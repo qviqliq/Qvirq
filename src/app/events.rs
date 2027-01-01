@@ -19,6 +19,7 @@ impl App {
         if self.history_dirty && self.history_saved.elapsed() > Duration::from_secs(5) {
             self.save_history();
         }
+        self.check_update_due();
         if std::mem::take(&mut self.downloads_dirty) {
             self.push_downloads();
         }
